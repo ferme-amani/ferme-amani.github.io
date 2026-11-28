@@ -21,6 +21,7 @@ var DB = (function () {
     data.settings = Object.assign(def.settings, data.settings || {});
   }
   function persist() {
+    data.savedAt = new Date().toISOString();   // last change on this phone (shown when opening a data file)
     try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
     catch (e) { alert('Storage full / Mémoire pleine. Make a backup.'); return false; }
   }
@@ -37,16 +38,20 @@ var DB = (function () {
     update: function (col, id, patch) { var r = this.get(col, id); if (r) { Object.assign(r, patch); persist(); } return r; },
     remove: function (col, id) { data[col] = data[col].filter(function (r) { return r.id !== id; }); persist(); },
     removeWhere: function (col, fn) { data[col] = data[col].filter(function (r) { return !fn(r); }); persist(); },
+    savedAt: function () { return data.savedAt || null; },
     exportJSON: function () { return JSON.stringify(Object.assign({ app: 'layerfarm', exported: new Date().toISOString() }, data)); },
     importJSON: function (txt) {
       var d = JSON.parse(txt);
       if (!d || d.app !== 'layerfarm' || !d.settings) throw new Error('bad');
+      var at = d.savedAt || d.exported;
       delete d.app; delete d.exported;
       var def = defaults();
       data = Object.assign(def, d);
       data.settings = Object.assign(defaults().settings, d.settings);
       COLS.forEach(function (c) { if (!Array.isArray(data[c])) data[c] = []; });
       persist();
+      /* keep the file's own "last change" time, so opening a newer file later is not flagged wrongly */
+      if (at) { data.savedAt = at; try { localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) {} }
     },
     reset: function (keepSettings) {
       var s = data.settings; data = defaults();

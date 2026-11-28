@@ -59,11 +59,7 @@ APP.bindPage = function (root, name) {
     if (rf) rf.addEventListener('change', function () {
       var file = rf.files[0]; if (!file) return;
       var rd = new FileReader();
-      rd.onload = function () {
-        UI.confirm(t('restore_confirm'), function () {
-          try { DB.importJSON(rd.result); UI.toast(t('restore_ok')); location.hash = '#/home'; APP.route(); } catch (e) { UI.toast('⚠ ' + t('restore_bad')); }
-        }, true);
-      };
+      rd.onload = function () { APP.restorePreview(rd.result); rf.value = ''; };
       rd.readAsText(file);
     });
   }

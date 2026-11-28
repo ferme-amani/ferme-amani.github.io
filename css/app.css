@@ -251,3 +251,6 @@ input[type=checkbox] { width: 26px; height: 26px; min-height: 0; accent-color: v
   .card, .tile { box-shadow: none; border: 1px solid #ccc; break-inside: avoid; }
 }
 .money-in .unit { display: flex; align-items: center; justify-content: center; min-width: 48px; padding: 0 10px; border-radius: 12px; background: #eef4ef; font-weight: 700; color: var(--green); }
+.house-legend { columns: 2; column-gap: 14px; font-size: .78rem; margin: 6px 0 0; padding-left: 20px; color: var(--muted, #555); }
+.house-legend li { break-inside: avoid; margin-bottom: 3px; }
+@media (max-width: 360px) { .house-legend { columns: 1; } }
