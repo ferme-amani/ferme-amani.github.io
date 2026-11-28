@@ -254,3 +254,6 @@ input[type=checkbox] { width: 26px; height: 26px; min-height: 0; accent-color: v
 .house-legend { columns: 2; column-gap: 14px; font-size: .78rem; margin: 6px 0 0; padding-left: 20px; color: var(--muted, #555); }
 .house-legend li { break-inside: avoid; margin-bottom: 3px; }
 @media (max-width: 360px) { .house-legend { columns: 1; } }
+.hi-key { display: flex; flex-wrap: wrap; gap: 4px 12px; justify-content: center; font-size: .78rem; margin-top: 4px; }
+.hi-key span { display: inline-flex; align-items: center; gap: 5px; }
+.hi-key i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
