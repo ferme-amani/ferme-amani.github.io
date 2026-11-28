@@ -43,7 +43,7 @@ UI.tabs = function (items, active, act) {
 UI.lessonLink = function (mod, helpId) {
   var h = '';
   if (helpId) { var hp = REF.help.find(function (x) { return x.id === helpId; }); if (hp) h += '<a class="lesson-link" href="#/help/' + helpId + '">🆘 ' + esc(tr(hp.title)) + '</a>'; }
-  if (mod) { var m = REF.modules.find(function (x) { return x.id === mod; }); if (m) h += '<a class="lesson-link" href="#/course/' + mod + '">📚 ' + esc(tr(m.title)) + '</a>'; }
+  if (mod) { var m = C.findModule(mod); if (m) h += '<a class="lesson-link" href="#/course/' + mod + '">📚 ' + esc(tr(m.title)) + '</a>'; }
   return h;
 };
 

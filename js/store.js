@@ -3,7 +3,7 @@
 var DB = (function () {
   var KEY = 'layerfarm_v1';
   var COLS = ['flocks', 'eggs', 'feedBuys', 'feedUse', 'deaths', 'treatments', 'vaccinations', 'vetVisits',
-              'sales', 'expenses', 'contacts', 'prices', 'projects', 'tasks', 'taskLog'];
+              'sales', 'expenses', 'contacts', 'prices', 'projects', 'tasks', 'taskLog', 'weights'];
   var defaults = function () {
     var d = { version: 1, settings: {
       lang: 'fr', currency: 'USD', rate: 2300, rateDate: null, farmName: '', ownerName: '',

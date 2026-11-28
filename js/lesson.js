@@ -71,8 +71,8 @@ function progress() { return DB.settings.progress || {}; }
 function setProgress(id, p) { var all = Object.assign({}, progress()); all[id] = Object.assign({}, all[id] || {}, p); DB.setSetting('progress', all); }
 
 function renderLesson(id) {
-  var L = LESSONS[id], m = REF.modules.find(function (x) { return x.id === id; });
-  var h = UI.header(m.icon + ' ' + id + '. ' + tr(m.title), '#/course');
+  var L = LESSONS[id], m = C.findModule(id);
+  var h = UI.header(m.icon + ' ' + C.modNum(id) + '. ' + tr(m.title), '#/course');
   if (I18N.lang === 'sw') h += '<div class="note">' + lt('sw_note') + '</div>';
   h += '<p class="muted">⏱ ' + lt('minutes', { n: L.min || 8 }) + (progress()[id] && progress()[id].done ? ' · <span class="g">✓ ' + bi(['Terminé', 'Completed', 'Imekamilika']) + '</span>' : '') + '</p>';
   if (L.goals) h += '<div class="card"><h3>' + lt('in_lesson') + '</h3><ul class="ls">' + L.goals.map(function (g) { return '<li>' + rich(g) + '</li>'; }).join('') + '</ul></div>';
@@ -89,7 +89,7 @@ function renderLesson(id) {
     }).join('') + '<div class="why"></div></div>';
   }).join('') + '<div id="quiz-score"></div></div>';
   if (L.sources) h += '<div class="sources"><b>' + lt('sources') + '</b><ul>' + L.sources.map(function (s) { return '<li>' + rich(s) + '</li>'; }).join('') + '</ul></div>';
-  var next = REF.modules.find(function (x) { return x.id === id + 1; });
+  var next = C.findModule(id + 1);
   if (next) h += '<a class="btn ghost big" href="#/course/' + next.id + '">' + lt('next_mod') + ': ' + next.icon + ' ' + esc(tr(next.title)) + ' →</a>';
   APP.quiz = { id: id, answers: {} };
   APP.afterRender = function (root) { UI.$$('[data-calc]', root).forEach(runCalc); };

@@ -1,11 +1,13 @@
 # Ma Ferme Pondeuse · My Layer Farm
 
-A course and record-keeping app for a small layer-hen (egg) farm in South Kivu, DRC.
+A course and record-keeping app for a small poultry farm in South Kivu, DRC: layer hens (eggs), meat chickens (broilers), or both.
 French, English and Swahili (draft). Works offline once opened, uses little data.
 
 **Open the app:** https://ferme-amani.github.io/
 
-- **Course:** 17 modules with animations, quizzes, checklists and sources, plus a glossary and a "Quick help" page for emergencies.
+- **Course:** 17 modules on layers and 12 modules on meat chickens, with animations, quizzes, checklists and sources, plus a glossary and a "Quick help" page for emergencies.
+- **Two sides:** in Settings → *What I raise*, choose layers, meat chickens or both. With both, the 🥚/🍗 button in the top bar switches sides. Customers, money and backups are shared.
+- **Meat-chicken tools:** batches with a sale-day countdown, weekly weighing against the Cobb/Ross guide, feed conversion, money and minimum price per batch, starter/grower/finisher feed stock, a batch planner, and "sell now or wait" and "cost per chicken" calculators.
 - **Tools:** flocks, daily eggs (hen-day %), feed stock, health and vaccine reminders, sales and debts, expenses, customers and suppliers, market prices, projects, tasks, reports (share, print, CSV), and a business planner.
 - **Data:** stays on the phone (browser storage). Nothing is sent to a server. Back up from Settings and send the file by WhatsApp.
 
@@ -22,7 +24,7 @@ Because the repository is named `ferme-amani.github.io`, the app is served at th
 ### Updating the app later
 
 1. Change the files.
-2. Raise the version in `sw.js` (`var CACHE = 'layerfarm-v11'` → `v12`). Without this, phones keep the old version.
+2. Raise the version in `sw.js` (`var CACHE = 'layerfarm-v12'` → `v13`). Without this, phones keep the old version.
 3. Commit and push to `main`:
    ```bash
    git push origin main
@@ -51,5 +53,6 @@ Because the repository is named `ferme-amani.github.io`, the app is served at th
 ## Things to check locally
 
 - Prices are estimates from late 2026 research; replace them with real Bukavu prices in the app.
-- The vaccination schedule and the disease table should be checked by a local vet.
+- The vaccination schedules (layers and meat chickens) and the disease tables should be checked by a local vet.
+- No Bukavu prices for chicks, broiler feed or chickens were found (Nov 2026): the planner's defaults are estimates.
 - The Swahili text (menus and all lessons) is a first translation and needs review by a South Kivu speaker.

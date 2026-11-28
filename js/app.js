@@ -10,12 +10,16 @@ var NAV = [
 ];
 
 APP.renderNav = function (active) {
+  var bm = C.mode() === 'broiler';
   document.getElementById('nav').innerHTML = NAV.map(function (n) {
-    return '<a href="' + n.href + '" id="nav-' + n.k + '" class="' + (n.main ? 'nav-main ' : '') + (n.k === active ? 'on' : '') + '"><span>' + n.icon + '</span><small>' + t(n.l) + '</small></a>';
+    var icon = n.k === 'flocks' && bm ? '🍗' : n.icon, l = n.k === 'flocks' && bm ? 'b_nav_flocks' : n.l;
+    return '<a href="' + n.href + '" id="nav-' + n.k + '" class="' + (n.main ? 'nav-main ' : '') + (n.k === active ? 'on' : '') + '"><span>' + icon + '</span><small>' + t(l) + '</small></a>';
   }).join('');
-  var s = DB.settings;
-  document.getElementById('topbar').innerHTML = '<a href="#/home" class="brand">🐔 ' + esc(s.farmName || t('app_name')) + '</a>' +
-    '<div class="top-r"><button class="lang-btn" data-act="cycleLang" aria-label="' + t('language') + '">🌍 ' + s.lang.toUpperCase() + '</button><a class="icon-btn" href="#/more" aria-label="' + t('more') + '">☰</a></div>';
+  var s = DB.settings, both = C.farmType() === 'both';
+  /* with both kinds of birds, a switch in the top bar moves between the layer side and the meat side */
+  var sw = both ? '<button class="mode-btn" data-act="switchMode" aria-label="' + esc(t('switch_mode')) + '"><span class="' + (bm ? '' : 'on') + '">🥚</span><span class="' + (bm ? 'on' : '') + '">🍗</span></button>' : '';
+  document.getElementById('topbar').innerHTML = '<a href="#/home" class="brand">' + (bm ? '🍗 ' : '🐔 ') + esc(s.farmName || t(bm ? 'b_app_name' : 'app_name')) + '</a>' +
+    '<div class="top-r">' + sw + '<button class="lang-btn" data-act="cycleLang" aria-label="' + t('language') + '">🌍 ' + s.lang.toUpperCase() + '</button><a class="icon-btn" href="#/more" aria-label="' + t('more') + '">☰</a></div>';
 };
 
 APP.route = function () {
@@ -76,7 +80,7 @@ APP.bindPage = function (root, name) {
   }
   if (name === 'prices') {
     var sel = root.querySelector('[data-act-change="priceItem"]');
-    if (sel) sel.addEventListener('change', function () { ST.priceItem = sel.value; APP.route(); });
+    if (sel) sel.addEventListener('change', function () { if (C.mode() === 'broiler') ST.bPriceItem = sel.value; else ST.priceItem = sel.value; APP.route(); });
   }
 };
 
@@ -88,6 +92,19 @@ var ACT = {
     DB.setSetting('lang', LANGS[(i + 1) % LANGS.length].key); APP.route();
   },
   setLang: function (el) { DB.setSetting('lang', el.getAttribute('data-v')); APP.route(); },
+  setFarmType: function (el) {
+    var v = el.getAttribute('data-v'); DB.setSetting('farmType', v); DB.setSetting('mode', v === 'both' ? (DB.settings.mode || 'layer') : v);
+    ST.courseTab = null; if (v !== 'layer') C.seedBTasks(); UI.toast(t('saved')); APP.route();
+  },
+  switchMode: function () {
+    DB.setSetting('mode', C.mode() === 'broiler' ? 'layer' : 'broiler'); ST.courseTab = null;
+    UI.toast(C.mode() === 'broiler' ? '🍗 ' + t('ft_broiler') : '🥚 ' + t('ft_layer'));
+    /* pages that show one record go back to the list of the new side */
+    var n = (location.hash.replace(/^#\//, '').split('/')[0]) || 'home';
+    if (['flock', 'form', 'eggs', 'weights', 'course', 'help'].indexOf(n) >= 0 && location.hash !== '#/course') location.hash = { flock: '#/flocks', form: '#/add', eggs: '#/home', weights: '#/home', course: '#/course', help: '#/help' }[n];
+    else APP.route();
+  },
+  courseTab: function (el) { ST.courseTab = el.getAttribute('data-v'); APP.route(); },
   setCur: function (el) { DB.setSetting('currency', el.getAttribute('data-v')); APP.route(); },
   saveRate: function () {
     var v = +document.getElementById('set-rate').value;
@@ -143,6 +160,7 @@ var ACT = {
   resetAll: function () { UI.confirm(t('reset_confirm'), function () { DB.reset(false); location.hash = '#/onboard'; APP.route(); }, true); },
   // onboarding
   obLang: function (el) { DB.setSetting('lang', el.getAttribute('data-v')); APP.ob = 1; APP.route(); },
+  obType: function (el) { var v = el.getAttribute('data-v'); DB.setSetting('farmType', v); DB.setSetting('mode', v === 'both' ? 'layer' : v); APP.ob = 2; APP.route(); },
   obNext: function () { APP.obSave(); APP.ob++; APP.route(); },
   obBack: function () { APP.ob = Math.max(0, APP.ob - 1); APP.route(); },
   obZone: function (el) { DB.setSetting('zone', el.getAttribute('data-v')); APP.route(); },
@@ -152,6 +170,7 @@ var ACT = {
     var mode = el.getAttribute('data-v');
     DB.setSetting('onboarded', true);
     if (mode === 'sample') SAMPLE.load(); else APP.seedTasks();
+    if (C.farmType() !== 'layer') C.seedBTasks();
     location.hash = mode === 'flock' ? '#/form/flock' : '#/home';
     APP.route(); if (mode !== 'flock') setTimeout(APP.tour, 300);
   },
@@ -162,6 +181,7 @@ APP.backupName = function () { return 'ferme-sauvegarde-' + C.today() + '.json';
 APP.seedTasks = function () {
   if (DB.all('tasks').length) return;
   DB.addMany('tasks', REF.tasks.map(function (x) { return { key: x.key, freq: x.freq, icon: x.icon, title: x.title }; }));
+  if (C.farmType() !== 'layer') C.seedBTasks();
 };
 
 document.addEventListener('click', function (e) {
@@ -177,27 +197,32 @@ APP.obSave = function () {
   if (document.querySelector('[data-ob="rate"]')) DB.setSetting('rateDate', C.today());
 };
 APP.onboard = function () {
-  var s = DB.settings, step = APP.ob, dots = '<div class="dots">' + [0, 1, 2, 3, 4].map(function (i) { return '<i class="' + (i === step ? 'on' : '') + '"></i>'; }).join('') + '</div>';
+  var s = DB.settings, step = APP.ob, dots = '<div class="dots">' + [0, 1, 2, 3, 4, 5].map(function (i) { return '<i class="' + (i === step ? 'on' : '') + '"></i>'; }).join('') + '</div>';
   var nav = '<div class="row2 mt"><button class="btn ghost" data-act="obBack">← ' + t('back') + '</button><button class="btn green" data-act="obNext">' + t('next') + ' →</button></div>';
   var h = '<div class="onboard">' + dots;
   if (step === 0) {
     h += '<div class="big-emoji">🐔🥚</div><h1>Bienvenue · Welcome · Karibu</h1><p>' + t('ob_lang') + '</p><div class="stack">' +
       LANGS.map(function (l) { return '<button class="btn big ' + (s.lang === l.key ? 'green' : 'ghost') + '" data-act="obLang" data-v="' + l.key + '">' + l.label + '</button>'; }).join('') + '</div>';
   } else if (step === 1) {
+    h += '<div class="big-emoji">🥚🍗</div><h1>' + t('ob_type') + '</h1><p class="muted">' + t('farm_type_hint') + '</p><div class="stack">' +
+      ['layer', 'broiler', 'both'].map(function (k) { return '<button class="zone' + (C.farmType() === k && s.farmType ? ' on' : '') + '" data-act="obType" data-v="' + k + '"><b>' + FT_ICONS[k] + ' ' + t('ft_' + k) + '</b><small>' + t('ft_' + k + '_d') + '</small></button>'; }).join('') +
+      '</div><button class="btn ghost mt" data-act="obBack">← ' + t('back') + '</button>';
+  } else if (step === 2) {
     h += '<div class="big-emoji">🏡</div><h1>' + t('ob_farm') + '</h1><div class="field"><label>' + t('owner_name') + '</label><input data-ob="ownerName" value="' + esc(s.ownerName) + '"></div>' +
       '<div class="field"><label>' + t('farm_name') + '</label><input data-ob="farmName" value="' + esc(s.farmName) + '" placeholder="' + esc(t('app_name')) + '"></div>' + nav;
-  } else if (step === 2) {
+  } else if (step === 3) {
     h += '<div class="big-emoji">📍</div><h1>' + t('ob_zone') + '</h1><p class="muted">' + t('ob_zone_help') + '</p><div class="stack">' +
       REF.zones.map(function (z) {
         return '<button class="zone' + (s.zone === z.key ? ' on' : '') + '" data-act="obZone" data-v="' + z.key + '"><b>' + (z.climate === 'hot' ? '☀️ ' : '⛰️ ') + esc(tr(z.name)) + '</b>' + (z.recommended ? '<span class="pill st-green">⭐ ' + t('ob_recommended') + '</span>' : '') +
           '<small>' + esc(z.alt) + ' · ≈ ' + z.km + ' km → ' + z.market + '</small><small>' + esc(tr(z.note)) + '</small></button>';
       }).join('') + '</div>' + nav;
-  } else if (step === 3) {
+  } else if (step === 4) {
     h += '<div class="big-emoji">💵</div><h1>' + t('ob_money') + '</h1><div class="field"><label>' + t('main_currency') + '</label><div class="chips"><button class="chip' + (s.currency === 'USD' ? ' on' : '') + '" data-act="obCur" data-v="USD">$ USD</button><button class="chip' + (s.currency === 'CDF' ? ' on' : '') + '" data-act="obCur" data-v="CDF">FC (CDF)</button></div></div>' +
       '<div class="field"><label>' + t('rate') + '</label><div class="hint">' + t('rate_hint') + '</div><input type="number" inputmode="decimal" data-ob="rate" value="' + esc(s.rate) + '"></div>' + nav;
   } else {
-    h += '<div class="big-emoji">🐣</div><h1>' + t('ob_flock') + '</h1><p>' + t('ob_flock_help') + '</p><div class="stack">' +
-      '<button class="btn green big" data-act="obFinish" data-v="flock">🐔 ' + t('ob_have_birds') + '</button>' +
+    var obB = C.mode() === 'broiler';
+    h += '<div class="big-emoji">🐣</div><h1>' + t(obB ? 'b_ob_flock' : 'ob_flock') + '</h1><p>' + t(obB ? 'b_ob_flock_help' : 'ob_flock_help') + '</p><div class="stack">' +
+      '<button class="btn green big" data-act="obFinish" data-v="flock">' + (obB ? '🍗 ' : '🐔 ') + t(obB ? 'b_ob_have' : 'ob_have_birds') + '</button>' +
       '<button class="btn ghost big" data-act="obFinish" data-v="none">⏳ ' + t('ob_no_birds') + '</button>' +
       '<button class="btn ghost big" data-act="obFinish" data-v="sample">🧪 ' + t('ob_try_sample') + '</button></div>' +
       '<button class="btn ghost mt" data-act="obBack">← ' + t('back') + '</button>';
@@ -286,6 +311,10 @@ var SAMPLE = {
     DB.addMany('prices', [{ date: C.addDays(today, -30), item: 'feed_layer', amount: 27, cur: 'USD', rate: rate, place: 'Nyawera' }, { date: C.addDays(today, -5), item: 'feed_layer', amount: 29, cur: 'USD', rate: rate, place: 'Nyawera' }]);
     DB.add('treatments', { flockId: f1.id, date: C.addDays(today, -3), product: 'Anticoccidien (exemple)', reason: 'Fientes molles', dose: '1 g / L', days: 3, endDate: C.addDays(today, -1), withdrawal: 3, amount: 12, cur: 'USD', rate: rate });
     DB.add('projects', { name: 'Nouveau poulailler (500 poules)', amount: 2500, cur: 'USD', rate: rate, saved: 600, deadline: C.addDays(today, 180), steps: [{ text: 'Trouver le terrain', done: true }, { text: 'Demander 3 devis pour les tôles', done: false }, { text: 'Construire les murs', done: false }, { text: 'Acheter mangeoires et abreuvoirs', done: false }] });
+    if (C.farmType() !== 'layer') SAMPLE.broiler(rate, feedSup, cust);
+    if (C.farmType() === 'broiler') { var lf = DB.all('flocks').filter(function (f) { return !C.isB(f); }).map(function (f) { return f.id; });
+      ['eggs', 'feedUse', 'deaths', 'treatments', 'vaccinations'].forEach(function (c) { DB.removeWhere(c, function (r) { return lf.indexOf(r.flockId) >= 0; }); });
+      DB.removeWhere('flocks', function (f) { return lf.indexOf(f.id) >= 0; }); DB.removeWhere('sales', function (r) { return r.item === 'eggs'; }); DB.removeWhere('feedBuys', function (r) { return !/^b_/.test(r.type); }); DB.removeWhere('prices', function (r) { return !/^b_|^feed_b/.test(r.item); }); }
     DB.setSetting('sample', true); DB.setSetting('onboarded', true); DB.setSetting('rateDate', today);
     if (!DB.settings.farmName) DB.setSetting('farmName', 'Ferme Amani');
   }

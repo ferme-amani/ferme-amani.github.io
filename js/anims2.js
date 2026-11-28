@@ -3,7 +3,17 @@
 /* Generic step-by-step strip: the active step lights up in turn. b.items = [[emoji, [fr,en]], ...] */
 ANIM.steps = function (b) {
   var items = b.items || [], n = items.length, cols = Math.min(n, 3), rows = Math.ceil(n / cols);
-  var W = 320, cw = W / cols, ch = 112, H = rows * ch + 6, dur = n * 1.6;
+  var W = 320, cw = W / cols, max = Math.floor((cw - 12) / 6.2);
+  /* wrap every label first, so the boxes are tall enough for the longest one (nothing is cut off) */
+  var wrapped = items.map(function (it) {
+    /* glossary links and bold marks are not clickable inside the drawing: show the plain words */
+    var plain = bi(it[1]).replace(/\{\{([a-z_]+)\|([^}]+)\}\}/g, '$2').replace(/\{\{([a-z_]+)\}\}/g, function (_, k) { return GLOSSARY[k] ? bi(GLOSSARY[k].t) : k; }).replace(/\*\*/g, '');
+    var lines = [''];
+    plain.split(' ').forEach(function (wd) { if ((lines[lines.length - 1] + ' ' + wd).trim().length > max) lines.push(wd); else lines[lines.length - 1] = (lines[lines.length - 1] + ' ' + wd).trim(); });
+    return lines;
+  });
+  var maxL = Math.max.apply(null, wrapped.map(function (l) { return l.length; }).concat([4]));
+  var ch = 70 + maxL * 11, H = rows * ch + 6, dur = n * 1.6;
   var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="asvg">';
   items.forEach(function (it, i) {
     var x = (i % cols) * cw + 6, y = Math.floor(i / cols) * ch + 4, w = cw - 12, h = ch - 10;
@@ -12,9 +22,7 @@ ANIM.steps = function (b) {
       '<animate attributeName="stroke" values="#e1e3dd;#1f8a4c;#e1e3dd;#e1e3dd" keyTimes="0;' + on + ';' + off + ';1" calcMode="discrete" dur="' + dur + 's" repeatCount="indefinite"/></rect>' +
       '<circle cx="' + (x + 14) + '" cy="' + (y + 14) + '" r="10" fill="#1f8a4c"/><text x="' + (x + 14) + '" y="' + (y + 18) + '" text-anchor="middle" class="at w b">' + (i + 1) + '</text>' +
       '<text x="' + (x + w / 2) + '" y="' + (y + 46) + '" text-anchor="middle" font-size="26">' + it[0] + '</text>';
-    var words = bi(it[1]).split(' '), lines = [''], max = Math.floor(w / 6.2);
-    words.forEach(function (wd) { if ((lines[lines.length - 1] + ' ' + wd).trim().length > max) lines.push(wd); else lines[lines.length - 1] = (lines[lines.length - 1] + ' ' + wd).trim(); });
-    lines.slice(0, 4).forEach(function (l, li) { s += '<text x="' + (x + w / 2) + '" y="' + (y + 64 + li * 11) + '" text-anchor="middle" class="at sm">' + esc(l) + '</text>'; });
+    wrapped[i].forEach(function (l, li) { s += '<text x="' + (x + w / 2) + '" y="' + (y + 64 + li * 11) + '" text-anchor="middle" class="at sm">' + esc(l) + '</text>'; });
   });
   return wrap(s + '</svg>');
 };

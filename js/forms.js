@@ -19,10 +19,10 @@ function resolveContact(vals, k, type) {
   var ex = DB.all('contacts').find(function (c) { return c.name.toLowerCase() === nm.toLowerCase() && c.type === type; });
   return ex ? ex.id : DB.add('contacts', { type: type, name: nm }).id;
 }
-var FEED_ICONS = { chick: '🐣', grower: '🐥', layer: '🐔', ingredient: '🌽' };
+var FEED_ICONS = { chick: '🐣', grower: '🐥', layer: '🐔', ingredient: '🌽', b_starter: '🐣', b_grower: '🐥', b_finisher: '🍗' };
 var CAT_ICONS = { chicks: '🐣', feed: '🌽', medicine: '💊', labour: '👷', transport: '🚚', rent: '🏠', electricity: '⚡', equipment: '🔧', other: '📦' };
 var PAY_ICONS = { cash: '💵', mpesa: '📱', airtel: '📱', orange: '📱' };
-var ITEM_ICONS = { eggs: '🥚', hens: '🐔', manure: '💩', other: '📦' };
+var ITEM_ICONS = { eggs: '🥚', hens: '🐔', broilers: '🍗', manure: '💩', other: '📦' };
 
 FORMS.eggs = {
   col: 'eggs', title: function () { return '🥚 ' + t('add_eggs'); }, back: '#/eggs', needFlock: true,
@@ -53,12 +53,12 @@ FORMS.feeduse = {
   col: 'feedUse', title: function () { return '🌽 ' + t('add_feeduse'); }, back: '#/feed', needFlock: true,
   fields: function () {
     return [flockField(), { k: 'date', type: 'date', label: t('date'), req: true },
-      { k: 'type', type: 'chips', label: t('feed_type'), req: true, opts: optsOf(['chick', 'grower', 'layer'], 'feed_', FEED_ICONS), def: function (v) { var f = DB.get('flocks', v.flockId); return f ? C.stage(f) : 'layer'; } },
+      { k: 'type', type: 'chips', label: t('feed_type'), req: true, opts: optsOf(C.feedTypes().filter(function (x) { return x !== 'ingredient'; }), 'feed_', FEED_ICONS), def: function (v) { var f = DB.get('flocks', v.flockId); return f ? C.stage(f) : C.feedTypes()[0]; } },
       { k: 'kg', type: 'number', label: t('kg_used'), req: true, hint: t('bag_hint') }];
   },
   live: function (v) {
     var f = DB.get('flocks', v.flockId); if (!f || !v.kg) return '';
-    var al = C.alive(f, v.date), g = al ? v.kg * 1000 / al : 0, guide = REF.feedPerBird[C.stage(f, v.date)];
+    var al = C.alive(f, v.date), g = al ? v.kg * 1000 / al : 0, guide = C.isB(f) ? Math.round(C.bGuide(C.ageDays(f, v.date)).day) : REF.feedPerBird[C.stage(f, v.date)];
     return '<div class="live">' + Math.round(g) + ' ' + t('per_bird_day') + ' <small>(guide ≈ ' + guide + ')</small><br>' + t('stock') + ': ' + C.num(C.feedStock(v.type) - v.kg) + ' kg</div>';
   },
   save: function (v, ex) {
@@ -71,7 +71,7 @@ FORMS.feedbuy = {
   col: 'feedBuys', title: function () { return '🛍 ' + t('add_feedbuy'); }, back: '#/feed',
   fields: function (ex) {
     return [{ k: 'date', type: 'date', label: t('date'), req: true },
-      { k: 'type', type: 'chips', label: t('feed_type'), req: true, opts: optsOf(REF.feedTypes, 'feed_', FEED_ICONS), def: 'layer' },
+      { k: 'type', type: 'chips', label: t('feed_type'), req: true, opts: optsOf(C.feedTypes(), 'feed_', FEED_ICONS), def: C.feedTypes()[C.mode() === 'broiler' ? 0 : 2] },
       { k: 'bags', type: 'number', label: t('quantity') + ' (' + t('bags') + ')', req: true, def: ex ? +(ex.kg / (ex.kgPerBag || 50)).toFixed(2) : '' },
       { k: 'kgPerBag', type: 'number', label: 'kg / ' + t('bags').replace(/s$/, ''), def: ex ? ex.kgPerBag || 50 : 50 },
       { k: 'amount', type: 'money', label: t('total'), req: true },
@@ -93,22 +93,32 @@ FORMS.feedbuy = {
 FORMS.sale = {
   col: 'sales', title: function () { return '💰 ' + t('add_sale'); }, back: '#/money',
   fields: function (ex) {
+    var bm = C.mode() === 'broiler', items = bm ? REF.bSaleItems : REF.saleItems;
+    var lastP = function (item, unit) { var last = DB.all('sales').filter(function (s) { return s.item === item && s.unit === unit; }).slice(-1)[0]; return last ? +(last.amount / last.qty).toFixed(2) : ''; };
     return [{ k: 'date', type: 'date', label: t('date'), req: true },
-      { k: 'item', type: 'chips', label: t('item'), req: true, opts: optsOf(REF.saleItems, 'i_', ITEM_ICONS), def: 'eggs' },
+      { k: 'item', type: 'chips', label: t('item'), req: true, opts: optsOf(items, 'i_', ITEM_ICONS), def: items[0] },
       { k: 'unit', type: 'chips', label: t('unit'), opts: [{ v: 'tray', l: t('u_tray') }, { v: 'egg', l: t('u_egg') }], def: 'tray', show: function (v) { return v.item === 'eggs'; } },
+      { k: 'bunit', type: 'chips', label: t('unit'), opts: [{ v: 'bird', l: t('u_bird_live') }, { v: 'kg', l: t('u_kg_live') }, { v: 'dressed', l: t('u_bird_dressed') }], def: 'bird', show: function (v) { return v.item === 'broilers'; } },
       { k: 'qty', type: 'number', label: t('quantity'), req: true },
-      { k: 'unitPrice', type: 'money', label: t('unit_price'), req: true, def: ex ? +(ex.amount / (ex.qty || 1)).toFixed(2) : (function () { var last = DB.all('sales').filter(function (s) { return s.item === 'eggs' && s.unit === 'tray'; }).slice(-1)[0]; return last ? +(last.amount / last.qty).toFixed(2) : ''; })() },
-      { k: 'flockId', type: 'flock', label: t('hens_from'), show: function (v) { return v.item === 'hens'; }, def: (C.activeFlocks()[0] || {}).id },
+      { k: 'birds', type: 'number', label: t('b_birds_in_sale'), hint: t('b_birds_in_sale_h'), req: false, show: function (v) { return v.item === 'broilers' && v.bunit === 'kg'; } },
+      { k: 'unitPrice', type: 'money', label: t('unit_price'), req: true, def: ex ? +(ex.amount / (ex.qty || 1)).toFixed(2) : (bm ? lastP('broilers', 'bird') : lastP('eggs', 'tray')) },
+      { k: 'flockId', type: 'flock', label: t(bm ? 'b_from_batch' : 'hens_from'), show: function (v) { return v.item === 'hens' || v.item === 'broilers'; }, def: (C.activeFlocks()[0] || {}).id },
       { k: 'customerId', type: 'contact', ctype: 'customer', allowNew: true, label: t('customer') },
       { k: 'method', type: 'chips', label: t('pay_method'), opts: optsOf(REF.payMethods, 'p_', PAY_ICONS), def: 'cash' },
       { k: 'paid', type: 'toggle', label: t('fully_paid'), def: true },
       { k: 'paidAmount', type: 'number', curUnit: true, label: t('paid_amount'), show: function (v) { return !v.paid; }, def: 0 }];
   },
-  values: function (ex) { if (ex) return Object.assign({}, ex, { unitPrice: +(ex.amount / (ex.qty || 1)).toFixed(2) }); },
-  live: function (v) { if (!v.qty || !v.unitPrice) return ''; return '<div class="live big">' + t('total') + ': <b>' + C.fmt(v.qty * v.unitPrice, v.cur) + '</b></div>'; },
+  values: function (ex) { if (ex) return Object.assign({}, ex, { unitPrice: +(ex.amount / (ex.qty || 1)).toFixed(2), bunit: ex.item === 'broilers' ? ex.unit : 'bird' }); },
+  live: function (v) {
+    if (!v.qty || !v.unitPrice) return '';
+    var x = '';
+    if (v.item === 'broilers' && v.bunit === 'kg' && v.birds) x = '<br><small>' + C.num(v.qty / v.birds, 2) + ' ' + t('b_kg_per_bird') + ' · ' + C.fmt(v.qty * v.unitPrice / v.birds, v.cur) + ' / ' + t('u_bird') + '</small>';
+    return '<div class="live big">' + t('total') + ': <b>' + C.fmt(v.qty * v.unitPrice, v.cur) + '</b>' + x + '</div>';
+  },
   save: function (v, ex) {
-    var rec = withMoney({ date: v.date, item: v.item, unit: v.item === 'eggs' ? v.unit : (v.item === 'hens' ? 'bird' : 'other'), qty: +v.qty,
-      flockId: v.item === 'hens' ? v.flockId : null, method: v.method, paid: v.paid, paidAmount: v.paid ? null : (+v.paidAmount || 0),
+    var unit = v.item === 'eggs' ? v.unit : (v.item === 'hens' ? 'bird' : (v.item === 'broilers' ? (v.bunit || 'bird') : 'other'));
+    var rec = withMoney({ date: v.date, item: v.item, unit: unit, qty: +v.qty, birds: v.item === 'broilers' ? (unit === 'kg' ? +v.birds || 0 : +v.qty) : null,
+      flockId: v.item === 'hens' || v.item === 'broilers' ? v.flockId : null, method: v.method, paid: v.paid, paidAmount: v.paid ? null : (+v.paidAmount || 0),
       customerId: resolveContact(v, 'customerId', 'customer') }, { amount: v.qty * v.unitPrice, cur: v.cur }, ex);
     return ex ? DB.update('sales', ex.id, rec) : DB.add('sales', rec);
   }
@@ -122,11 +132,12 @@ FORMS.expense = {
       { k: 'amount', type: 'money', label: t('amount'), req: true },
       { k: 'note', type: 'text', label: t('notes') },
       { k: 'supplierId', type: 'contact', ctype: 'supplier', allowNew: true, label: t('supplier') },
+      { k: 'flockId', type: 'select', label: t('b_for_batch'), hint: t('b_for_batch_h'), opts: [{ v: '', l: '— ' + t('b_whole_farm') }].concat(C.activeFlocks().map(function (f) { return { v: f.id, l: f.name }; })), def: '', show: function () { return C.mode() === 'broiler' && C.activeFlocks().length > 0; } },
       { k: 'paid', type: 'toggle', label: t('paid'), def: true }];
   },
   live: function (v) { return v.category === 'feed' ? '<div class="live st-orange">' + t('expense_feed_hint') + ' <a href="#/form/feedbuy">→</a></div>' : ''; },
   save: function (v, ex) {
-    var rec = withMoney({ date: v.date, category: v.category, note: v.note, paid: v.paid, supplierId: resolveContact(v, 'supplierId', 'supplier') }, v, ex);
+    var rec = withMoney({ date: v.date, category: v.category, note: v.note, paid: v.paid, supplierId: resolveContact(v, 'supplierId', 'supplier'), flockId: v.flockId || (ex && ex.flockId && C.mode() !== 'broiler' ? ex.flockId : null) }, v, ex);
     return ex ? DB.update('expenses', ex.id, rec) : DB.add('expenses', rec);
   }
 };
@@ -181,7 +192,7 @@ FORMS.price = {
   col: 'prices', title: function () { return '🏷️ ' + t('add_price'); }, back: '#/prices',
   fields: function () {
     return [{ k: 'date', type: 'date', label: t('date'), req: true },
-      { k: 'item', type: 'select', label: t('item'), req: true, opts: optsOf(REF.priceItems, 'pi_') },
+      { k: 'item', type: 'select', label: t('item'), req: true, opts: optsOf(C.mode() === 'broiler' ? REF.bPriceItems : REF.priceItems, 'pi_'), def: C.mode() === 'broiler' ? ST.bPriceItem : ST.priceItem },
       { k: 'amount', type: 'money', label: t('price'), req: true },
       { k: 'place', type: 'text', label: t('place') }];
   },
@@ -189,9 +200,10 @@ FORMS.price = {
 };
 
 FORMS.flock = {
-  col: 'flocks', title: function (ex) { return '🐔 ' + (ex ? ex.name : t('add_flock')); }, back: '#/flocks',
-  intro: function () { return t('flock_hint'); },
-  fields: function () {
+  col: 'flocks', title: function (ex) { return (C.mode() === 'broiler' ? '🍗 ' : '🐔 ') + (ex ? ex.name : t(C.mode() === 'broiler' ? 'b_add_batch' : 'add_flock')); }, back: '#/flocks',
+  intro: function () { return t(C.mode() === 'broiler' ? 'b_batch_hint' : 'flock_hint'); },
+  fields: function (ex) {
+    if (ex ? C.isB(ex) : C.mode() === 'broiler') return C.bBatchFields(ex);
     return [{ k: 'name', type: 'text', label: t('flock_name'), req: true, def: (I18N.lang === 'en' ? 'Flock ' : (I18N.lang === 'sw' ? 'Kundi ' : 'Lot ')) + (DB.all('flocks').length + 1) },
       { k: 'breed', type: 'select', label: t('breed'), opts: REF.breeds.map(function (b) { return { v: b.key, l: tr(b.name) }; }), def: 'isa' },
       { k: 'arrival', type: 'date', label: t('arrival'), req: true },
@@ -204,8 +216,10 @@ FORMS.flock = {
   save: function (v, ex) {
     var rec = withMoney({ name: v.name, breed: v.breed, arrival: v.arrival, ageArrival: +v.ageArrival || 0, count: +v.count, notes: v.notes,
       supplierId: resolveContact(v, 'supplierId', 'supplier'), status: ex ? ex.status : 'active' }, v, ex);
+    if (ex ? C.isB(ex) : C.mode() === 'broiler') { rec.kind = 'broiler'; rec.ageArrival = 0; rec.targetDays = +v.targetDays || 42; }
+    var changedTarget = ex && C.isB(ex) && (+ex.targetDays || 42) !== rec.targetDays;
     if (ex) {
-      var changed = ex.arrival !== rec.arrival || ex.ageArrival !== rec.ageArrival;
+      var changed = ex.arrival !== rec.arrival || ex.ageArrival !== rec.ageArrival || changedTarget;
       DB.update('flocks', ex.id, rec);
       if (changed) { DB.removeWhere('vaccinations', function (x) { return x.flockId === ex.id && !x.done; }); DB.addMany('vaccinations', C.makeSchedule(ex).filter(function (x) { return !DB.all('vaccinations').some(function (y) { return y.flockId === ex.id && y.key === x.key && y.day === x.day; }); })); }
       return ex;
@@ -225,8 +239,8 @@ FORMS.contact = {
       { k: 'kind', type: 'chips', label: t('comp_kind'), opts: COMP_KINDS.map(function (k) { return { v: k, l: t('ck_' + k), icon: COMP_ICONS[k] }; }), def: 'farm', show: comp },
       { k: 'name', type: 'text', label: t('name'), req: true }, { k: 'phone', type: 'tel', label: t('phone') },
       { k: 'place', type: 'text', label: t('place') },
-      { k: 'birds', type: 'number', label: t('comp_birds'), show: comp },
-      { k: 'amount', type: 'money', label: t('comp_price'), show: comp },
+      { k: 'birds', type: 'number', label: t(C.mode() === 'broiler' ? 'b_comp_birds' : 'comp_birds'), show: comp },
+      { k: 'amount', type: 'money', label: t(C.mode() === 'broiler' ? 'b_comp_price' : 'comp_price'), show: comp },
       { k: 'sellsTo', type: 'text', label: t('comp_sells'), show: comp },
       { k: 'notes', type: 'textarea', label: t('notes') }];
   },
@@ -234,7 +248,7 @@ FORMS.contact = {
   save: function (v, ex) {
     var rec = { type: v.type, name: v.name.trim(), phone: v.phone, place: v.place, notes: v.notes };
     if (v.type === 'competitor') {
-      rec.kind = v.kind || 'farm'; rec.birds = v.birds === '' || v.birds == null ? null : +v.birds; rec.sellsTo = v.sellsTo;
+      rec.mode = ex && ex.mode ? ex.mode : C.mode(); rec.kind = v.kind || 'farm'; rec.birds = v.birds === '' || v.birds == null ? null : +v.birds; rec.sellsTo = v.sellsTo;
       if (v.amount !== '' && v.amount != null) {
         withMoney(rec, v, ex);
         rec.priceDate = ex && ex.amount === rec.amount && ex.cur === rec.cur && ex.priceDate ? ex.priceDate : C.today();
@@ -290,7 +304,7 @@ function renderForm(type, id) {
     },
     onDelete: ex ? function () {
       DB.remove(F.col, ex.id);
-      if (F.col === 'flocks') ['eggs', 'feedUse', 'deaths', 'treatments', 'vaccinations'].forEach(function (c) { DB.removeWhere(c, function (r) { return r.flockId === ex.id; }); });
+      if (F.col === 'flocks') ['eggs', 'feedUse', 'deaths', 'treatments', 'vaccinations', 'weights'].forEach(function (c) { DB.removeWhere(c, function (r) { return r.flockId === ex.id; }); });
       UI.toast(t('deleted')); location.hash = F.back;
     } : null
   });

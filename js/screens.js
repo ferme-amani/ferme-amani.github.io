@@ -1,6 +1,6 @@
 /* Screens. Each returns an HTML string; APP.afterRender(root) may bind extra events. */
 var S = {};
-var ST = { healthTab: 'vax', moneyTab: 'sales', contactsTab: 'customer', feedTab: 'buy', repPeriod: 'week', repOffset: 0, priceItem: 'egg_tray' };
+var ST = { healthTab: 'vax', moneyTab: 'sales', contactsTab: 'customer', feedTab: 'buy', repPeriod: 'week', repOffset: 0, priceItem: 'egg_tray', bPriceItem: 'b_live_bird', courseTab: null };
 
 function lvlFor(v, good, watch) { return v >= good ? 'green' : (v >= watch ? 'orange' : 'red'); }
 function row(main, sub, right, href, cls) {
@@ -12,10 +12,12 @@ function contactName(id, fallback) { var c = id && DB.get('contacts', id); retur
 
 /* ================= HOME ================= */
 S.home = function () {
+  if (C.mode() === 'broiler') return S.bHome();
   var s = DB.settings, today = C.today(), h = '';
   var name = s.ownerName ? ', ' + esc(s.ownerName) : '';
   h += '<div class="home-head"><div><small>' + C.fmtDate(today, { weekday: 'long', day: 'numeric', month: 'long' }) + '</small><h1>' + t('hello') + name + ' 👋</h1></div></div>';
   if (s.sample) h += '<div class="banner">🧪 ' + t('sample_banner') + ' <button class="btn small ghost" data-act="clearSample">' + t('clear_sample') + '</button></div>';
+  h += S.bNewsCard();
 
   var flocks = C.activeFlocks();
   if (!flocks.length) {
@@ -65,7 +67,7 @@ S.home = function () {
 
   // upcoming
   var up = C.pendingVax().slice(0, 3);
-  var tasks = DB.all('tasks').filter(function (x) { return x.freq === 'daily'; }), td = tasks.filter(function (x) { return C.taskDone(x); }).length;
+  var tasks = DB.all('tasks').filter(function (x) { return x.freq === 'daily' && C.taskInMode(x); }), td = tasks.filter(function (x) { return C.taskDone(x); }).length;
   h += '<h2>' + t('upcoming') + '</h2><div class="card list">';
   h += row('✅ ' + t('tasks_today'), t('tasks_done', { a: td, b: tasks.length }), '<span class="pill ' + (td === tasks.length ? 'st-green' : 'st-orange') + '">' + td + '/' + tasks.length + '</span>', '#/tasks');
   up.forEach(function (v) {
@@ -78,6 +80,7 @@ S.home = function () {
 
 /* ================= ADD MENU ================= */
 S.add = function () {
+  if (C.mode() === 'broiler') return S.bAdd();
   var items = [['eggs', '🥚', 'add_eggs'], ['feeduse', '🌽', 'add_feeduse'], ['sale', '💰', 'add_sale'], ['expense', '🧾', 'add_expense'],
     ['feedbuy', '🛍', 'add_feedbuy'], ['death', '⚠️', 'add_death'], ['treat', '💊', 'add_treat'], ['price', '🏷️', 'add_price'],
     ['vet', '🩺', 'add_vet'], ['flock', '🐣', 'add_flock'], ['contact', '👤', 'add_contact'], ['project', '🎯', 'add_project']];
@@ -88,8 +91,9 @@ S.add = function () {
 
 /* ================= FLOCKS ================= */
 S.flocks = function () {
+  if (C.mode() === 'broiler') return S.bFlocks();
   var h = UI.header(t('flocks'), null, fab('#/form/flock', t('add')));
-  var all = DB.all('flocks');
+  var all = DB.all('flocks').filter(function (f) { return !C.isB(f); });
   if (!all.length) return h + UI.empty(t('flock_hint'));
   h += '<p class="muted">' + t('flock_hint') + '</p>';
   all.slice().sort(function (a, b) { return (a.status === 'closed') - (b.status === 'closed') || (a.arrival < b.arrival ? 1 : -1); }).forEach(function (f) {
@@ -102,6 +106,7 @@ S.flocks = function () {
 
 S.flock = function (id) {
   var f = DB.get('flocks', id); if (!f) return UI.empty();
+  if (C.isB(f)) return S.bFlock(f);
   var today = C.today(), al = C.alive(f), dead = C.deathsOf(f.id, today), sold = C.soldOf(f.id, today), wk = C.ageWeeks(f), st = C.stage(f);
   var h = UI.header(f.name, '#/flocks', '<a class="icon-btn" href="#/form/flock/' + f.id + '">✏️</a>');
   h += '<div class="tiles"><div class="tile"><small>' + t('age') + '</small><b>' + wk + ' ' + t('weeks') + '</b><span>' + t('stage_' + st) + '</span></div>' +
@@ -164,30 +169,30 @@ S.feed = function () {
   var today = C.today(), from = C.addDays(today, -29), h = UI.header(t('feed'), '#/home');
   h += '<div class="row2"><a class="btn green" href="#/form/feeduse">🌽 ' + t('add_feeduse') + '</a><a class="btn ghost" href="#/form/feedbuy">🛍 ' + t('add_feedbuy') + '</a></div>';
   h += '<div class="tiles">';
-  REF.feedTypes.forEach(function (type) {
+  C.feedTypes().forEach(function (type) {
     var stock = C.feedStock(type), use = C.dailyUse(type), d = C.feedDaysLeft(type);
-    if (!stock && !use.kg && type !== 'layer') return;
+    if (!stock && !use.kg && type !== 'layer' && type !== 'b_starter') return;
     var lvl = d == null ? 'none' : (d <= 3 ? 'red' : (d <= 7 ? 'orange' : 'green'));
     h += '<div class="tile st-' + lvl + '"><small>' + FEED_ICONS[type] + ' ' + t('feed_' + type) + '</small><b>' + C.num(Math.max(0, stock)) + ' kg</b><span>' + (stock > 0 ? '≈ ' + (stock / 50).toFixed(1) + ' ' + t('bags') : '') + (d != null && type !== 'ingredient' ? ' · ' + t('days_left', { d: d }) : '') + '</span>' +
       (use.kg && type !== 'ingredient' ? '<span class="hint">' + C.num(use.kg, 1) + ' kg/' + ({ fr: 'jour', en: 'day', sw: 'siku' }[I18N.lang]) + (use.est ? ' — ' + t('est_use') : '') + '</span>' : '') + '</div>';
   });
   h += '</div>';
-  var eggs = C.eggsSum(from, today), fc = C.feedCost(from, today);
+  var eggs = C.mode() === 'broiler' ? 0 : C.eggsSum(from, today), fc = C.feedCost(from, today);
   if (eggs && fc) h += '<div class="card"><h3>' + t('last30') + '</h3><div class="mrow"><span>' + t('feed_cost_egg') + '<b>' + C.fmt(fc / eggs) + '</b></span><span>' + t('feed_cost_tray') + '<b>' + C.fmt(fc / eggs * 30) + '</b></span><span>' + t('feed_used') + '<b>' + C.num(C.feedUsed(from, today)) + ' kg</b></span></div></div>';
   h += UI.tabs([{ k: 'buy', l: t('purchases') }, { k: 'use', l: t('usage') }], ST.feedTab, 'feedTab');
   if (ST.feedTab === 'buy') {
-    var b = DB.all('feedBuys').slice().sort(function (a, c) { return a.date < c.date ? 1 : -1; });
+    var b = DB.all('feedBuys').filter(function (r) { return C.feedInMode(r.type); }).sort(function (a, c) { return a.date < c.date ? 1 : -1; });
     h += '<div class="card list">' + (b.length ? b.map(function (r) {
       return row(FEED_ICONS[r.type] + ' ' + t('feed_' + r.type) + ' · <b>' + C.num(r.kg) + ' kg</b>', C.relDate(r.date) + (r.supplierId ? ' · ' + esc(contactName(r.supplierId)) : '') + (r.paid === false ? ' · <span class="r">' + t('owed') + '</span>' : ''), C.fmtRec(r), '#/form/feedbuy/' + r.id);
     }).join('') : UI.empty()) + '</div>';
   } else {
-    var u = DB.all('feedUse').slice().sort(function (a, c) { return a.date < c.date ? 1 : -1; }).slice(0, 60);
+    var u = DB.all('feedUse').filter(function (r) { return C.feedInMode(r.type); }).sort(function (a, c) { return a.date < c.date ? 1 : -1; }).slice(0, 60);
     h += '<div class="card list">' + (u.length ? u.map(function (r) {
       var f = DB.get('flocks', r.flockId), al = f ? C.alive(f, r.date) : 0;
       return row(FEED_ICONS[r.type] + ' <b>' + C.num(r.kg, 1) + ' kg</b>', C.relDate(r.date) + ' · ' + esc(flockName(r.flockId)), al ? Math.round(r.kg * 1000 / al) + ' ' + t('per_bird_day') : '', '#/form/feeduse/' + r.id);
     }).join('') : UI.empty()) + '</div>';
   }
-  return h + UI.lessonLink(8, 'mould');
+  return h + (C.mode() === 'broiler' ? UI.lessonLink(106, 'mould') : UI.lessonLink(8, 'mould'));
 };
 
 /* ================= HEALTH ================= */
@@ -196,22 +201,22 @@ S.health = function () {
   h += '<div class="row2"><a class="btn ghost" href="#/form/death">⚠️ ' + t('add_death') + '</a><a class="btn ghost" href="#/form/treat">💊 ' + t('add_treat') + '</a></div>';
   h += UI.tabs([{ k: 'vax', l: '💉 ' + t('vaccines') }, { k: 'treat', l: '💊 ' + t('treatments') }, { k: 'death', l: '⚠️ ' + t('deaths') }, { k: 'vet', l: '🩺 ' + t('vet_visits') }], ST.healthTab, 'healthTab');
   if (ST.healthTab === 'vax') {
-    var pend = C.pendingVax(), done = DB.all('vaccinations').filter(function (v) { return v.done; }).sort(function (a, b) { return a.doneDate < b.doneDate ? 1 : -1; });
+    var pend = C.pendingVax(), done = DB.all('vaccinations').filter(function (v) { return v.done && C.inMode(v); }).sort(function (a, b) { return a.doneDate < b.doneDate ? 1 : -1; });
     h += '<div class="note">⚠️ ' + t('vax_example') + '</div>';
     h += '<div class="card list">' + (pend.length ? pend.slice(0, 15).map(vaxRow).join('') : UI.empty()) + '</div>';
     if (done.length) h += '<h3>✓ ' + t('done') + '</h3><div class="card list">' + done.slice(0, 15).map(vaxRow).join('') + '</div>';
-    h += UI.lessonLink(11);
+    h += C.mode() === 'broiler' ? UI.lessonLink(107) : UI.lessonLink(11);
   } else if (ST.healthTab === 'treat') {
-    var tr_ = DB.all('treatments').slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var tr_ = DB.all('treatments').filter(C.inMode).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     h += '<div class="card list">' + (tr_.length ? tr_.map(function (r) {
       var end = C.addDays(r.endDate || r.date, r.withdrawal || 0), active = r.withdrawal && end >= C.today();
       return row('💊 ' + esc(r.product), C.relDate(r.date) + ' · ' + esc(flockName(r.flockId)) + (r.reason ? ' · ' + esc(r.reason) : '') + (active ? '<br><span class="r">⛔ ' + t('al_withdraw', { p: '', d: C.fmtDate(end) }).replace('()', '') + '</span>' : ''), r.amount ? C.fmtRec(r) : '', '#/form/treat/' + r.id);
     }).join('') : UI.empty()) + '</div>';
   } else if (ST.healthTab === 'death') {
-    var d = DB.all('deaths').slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
+    var d = DB.all('deaths').filter(C.inMode).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     h += '<div class="card list">' + (d.length ? d.map(function (r) {
       return row('⚠️ <b>' + r.count + '</b> · ' + t('c_' + (r.cause || 'unknown')), C.relDate(r.date) + ' · ' + esc(flockName(r.flockId)) + (r.notes ? ' · ' + esc(r.notes) : ''), '', '#/form/death/' + r.id);
-    }).join('') : UI.empty()) + '</div>' + UI.lessonLink(12, 'deaths');
+    }).join('') : UI.empty()) + '</div>' + (C.mode() === 'broiler' ? UI.lessonLink(107, 'deaths') : UI.lessonLink(12, 'deaths'));
   } else {
     var v = DB.all('vetVisits').slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; });
     h += fab('#/form/vet', t('add_vet')) + '<div class="card list">' + (v.length ? v.map(function (r) {
@@ -250,7 +255,7 @@ S.money = function () {
       return row(CAT_ICONS[r.cat] + ' ' + esc(r.label), C.relDate(r.date) + ' · ' + t('cat_' + r.cat) + (r.rec.paid === false ? ' · <span class="r">' + t('owed') + '</span>' : ''), '<b class="r">' + C.fmtRec(r.rec) + '</b>', '#/form/' + formOf[r.src] + '/' + r.id);
     }).join('') : UI.empty()) + '</div>';
   }
-  return h + UI.lessonLink(15);
+  return h + (C.mode() === 'broiler' ? UI.lessonLink(111) : UI.lessonLink(15));
 };
 
 /* ================= CONTACTS ================= */
@@ -258,13 +263,13 @@ S.contacts = function (tab) {
   if (tab) { ST.contactsTab = tab; history.replaceState(null, '', '#/contacts'); }
   var h = UI.header(t('contacts'), '#/more', fab('#/form/contact', t('add')));
   h += UI.tabs([{ k: 'customer', l: '🛒 ' + t('customers') }, { k: 'supplier', l: '🚚 ' + t('suppliers') }, { k: 'competitor', l: '🏭 ' + t('competitors') }], ST.contactsTab, 'contactsTab');
-  var list = DB.all('contacts').filter(function (c) { return c.type === ST.contactsTab; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  var list = DB.all('contacts').filter(function (c) { return c.type === ST.contactsTab && (c.type !== 'competitor' || (c.mode || 'layer') === C.mode()); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   if (ST.contactsTab === 'competitor') return h + compCompare() + '<div class="card list">' + (list.length ? list.map(function (c) {
     var meta = [COMP_ICONS[c.kind || 'farm'] + ' ' + t('ck_' + (c.kind || 'farm')), c.place, c.birds ? '≈ ' + C.num(c.birds) + ' 🐔' : ''].filter(Boolean).join(' · ');
     return row('<b>' + esc(c.name) + '</b>', esc(meta), c.amount ? '<b>' + C.fmt(C.recAmt(c)) + '</b>' : '', '#/contact/' + c.id);
   }).join('') : '<p class="muted center">' + t('comp_none') + '</p>') + '</div>' +
-    ((REF.compSeeds || []).some(function (s) { return !DB.all('contacts').some(function (c) { return c.seed === s.seed; }); }) ? '<div class="card"><p>🔎 ' + t('comp_seed_intro') + '</p><button class="btn green big" data-act="addCompSeeds">＋ ' + t('comp_seed_btn') + '</button></div>' : '') +
-    '<p class="hint">💡 ' + t('comp_help') + '</p>' + UI.lessonLink(14);
+    (C.mode() !== 'broiler' && (REF.compSeeds || []).some(function (s) { return !DB.all('contacts').some(function (c) { return c.seed === s.seed; }); }) ? '<div class="card"><p>🔎 ' + t('comp_seed_intro') + '</p><button class="btn green big" data-act="addCompSeeds">＋ ' + t('comp_seed_btn') + '</button></div>' : '') +
+    '<p class="hint">💡 ' + t(C.mode() === 'broiler' ? 'b_comp_help' : 'comp_help') + '</p>' + (C.mode() === 'broiler' ? UI.lessonLink(110) : UI.lessonLink(14));
   h += '<div class="card list">' + (list.length ? list.map(function (c) {
     var bal = C.contactBalance(c);
     return row('<b>' + esc(c.name) + '</b>', esc([c.place, c.phone].filter(Boolean).join(' · ')), bal > 0 ? '<b class="' + (c.type === 'customer' ? 'o' : 'r') + '">' + C.fmt(bal) + '</b>' : '', '#/contact/' + c.id);
@@ -273,11 +278,12 @@ S.contacts = function (tab) {
 };
 /* average price per tray: my egg sales in the last 30 days, and competitors' recorded prices */
 function myTrayPrice() {
+  if (C.mode() === 'broiler') return C.bMyBirdPrice();
   var from = C.addDays(C.today(), -29), amt = 0, trays = 0;
   DB.all('sales').forEach(function (r) { if (r.item === 'eggs' && C.inRange(r.date, from, C.today())) { amt += C.recAmt(r); trays += r.unit === 'egg' ? (+r.qty || 0) / 30 : (+r.qty || 0); } });
   return trays ? amt / trays : null;
 }
-function compPrices() { return DB.all('contacts').filter(function (c) { return c.type === 'competitor' && c.amount; }); }
+function compPrices() { return DB.all('contacts').filter(function (c) { return c.type === 'competitor' && c.amount && (c.mode || 'layer') === C.mode(); }); }
 function compCompare() {
   var cs = compPrices(); if (!cs.length) return '';
   var vals = cs.map(function (c) { return C.recAmt(c); }), avg = vals.reduce(function (s, v) { return s + v; }, 0) / vals.length, mine = myTrayPrice();
@@ -293,7 +299,7 @@ S.contact = function (id) {
     var old = c.priceDate && C.diff(c.priceDate, C.today()) > 30;
     return h + '<div class="card"><p>🏭 ' + t('ct_competitor') + ' · ' + COMP_ICONS[c.kind || 'farm'] + ' ' + t('ck_' + (c.kind || 'farm')) + (c.place ? ' · ' + esc(c.place) : '') + '</p>' +
       (c.birds ? '<p>🐔 ≈ ' + C.num(c.birds) + ' ' + t('comp_birds_short') + '</p>' : '') +
-      (c.amount ? '<p class="big-q">' + C.fmt(C.recAmt(c)) + ' <small class="muted">/ ' + t('u_tray') + '</small></p><p class="hint' + (old ? ' o' : '') + '">' + t('comp_price_seen', { d: C.fmtDate(c.priceDate) }) + (old ? ' · ' + t('comp_price_old') : '') + '</p>' : '') +
+      (c.amount ? '<p class="big-q">' + C.fmt(C.recAmt(c)) + ' <small class="muted">/ ' + t(c.mode === 'broiler' ? 'u_bird' : 'u_tray') + '</small></p><p class="hint' + (old ? ' o' : '') + '">' + t('comp_price_seen', { d: C.fmtDate(c.priceDate) }) + (old ? ' · ' + t('comp_price_old') : '') + '</p>' : '') +
       (c.sellsTo ? '<p>🛒 ' + esc(c.sellsTo) + '</p>' : '') + (c.notes ? '<p class="muted">' + esc(c.notes) + '</p>' : '') +
       (tel ? '<div class="row2"><a class="btn green" href="tel:' + esc(tel) + '">📞 ' + t('call') + '</a><a class="btn ghost" href="https://wa.me/' + esc(wa) + '">💬 ' + t('whatsapp') + '</a></div>' : '') +
       '<a class="btn ghost big" href="#/form/contact/' + c.id + '">🏷️ ' + t('comp_update') + '</a></div>' + compCompare();
@@ -313,14 +319,15 @@ S.contact = function (id) {
 /* ================= PRICES ================= */
 S.prices = function () {
   var h = UI.header(t('prices'), '#/more', fab('#/form/price', t('add')));
-  h += '<select class="sel-big" data-act-change="priceItem">' + REF.priceItems.map(function (k) { return '<option value="' + k + '"' + (k === ST.priceItem ? ' selected' : '') + '>' + t('pi_' + k) + '</option>'; }).join('') + '</select>';
-  var recs = DB.all('prices').filter(function (p) { return p.item === ST.priceItem; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+  var bm = C.mode() === 'broiler', items = bm ? REF.bPriceItems : REF.priceItems, cur = bm ? ST.bPriceItem : ST.priceItem;
+  h += '<select class="sel-big" data-act-change="priceItem">' + items.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + t('pi_' + k) + '</option>'; }).join('') + '</select>';
+  var recs = DB.all('prices').filter(function (p) { return p.item === cur; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; });
   if (recs.length) {
     var vals = recs.map(function (r) { return C.recAmt(r); }), avg = vals.reduce(function (s, v) { return s + v; }, 0) / vals.length;
     var t0 = C.parse(recs[0].date).getTime();
     h += '<div class="card"><div class="mrow"><span>' + t('avg') + '<b>' + C.fmt(avg) + '</b></span><span>' + t('min') + '<b>' + C.fmt(Math.min.apply(null, vals)) + '</b></span><span>' + t('max') + '<b>' + C.fmt(Math.max.apply(null, vals)) + '</b></span></div>' +
       (recs.length > 1 ? UI.lines([{ pts: recs.map(function (r, i) { return [(C.parse(r.date).getTime() - t0) / 864e5, vals[i]]; }), c: 'var(--green)', dots: true }], { xl: [C.fmtDate(recs[0].date), C.fmtDate(recs[recs.length - 1].date)] }) : '') + '</div>';
-    if (ST.priceItem === 'egg_tray') {
+    if (!bm && ST.priceItem === 'egg_tray') {
       var to = C.today(), from = C.addDays(to, -29), r = C.report(from, to);
       if (r.costPerEgg) {
         var cost = r.costPerEgg * 30, sug = Math.max(cost * 1.2, avg * 0.95);
@@ -329,8 +336,8 @@ S.prices = function () {
     }
     h += '<div class="card list">' + recs.slice().reverse().map(function (r) { return row(C.fmtRec(r), C.relDate(r.date) + (r.place ? ' · ' + esc(r.place) : ''), '', '#/form/price/' + r.id); }).join('') + '</div>';
   } else h += UI.empty();
-  if (ST.priceItem === 'egg_tray') h += compCompare() + '<a class="btn ghost big" href="#/contacts/competitor">🏭 ' + t('competitors') + ' →</a>';
-  return h + UI.lessonLink(14);
+  if (cur === 'egg_tray' || cur === 'b_live_bird') h += compCompare() + '<a class="btn ghost big" href="#/contacts/competitor">🏭 ' + t('competitors') + ' →</a>';
+  return h + (bm ? UI.lessonLink(110) : UI.lessonLink(14));
 };
 
 /* ================= PROJECTS ================= */
@@ -347,14 +354,14 @@ S.projects = function () {
       (p.amount ? '<div class="bar money"><i style="width:' + money + '%"></i></div><small>' + t('saved_money') + ': ' + C.fmt(p.saved || 0, p.cur) + ' / ' + C.fmtRec(p) + '</small>' : '') +
       '<div class="steps">' + steps.map(function (s, i) { return '<label class="check"><input type="checkbox" data-act="projStep" data-id="' + p.id + '" data-i="' + i + '"' + (s.done ? ' checked' : '') + '><span>' + esc(s.text) + '</span></label>'; }).join('') + '</div></div>';
   });
-  return h + UI.lessonLink(17);
+  return h + (C.mode() === 'broiler' ? UI.lessonLink(112) : UI.lessonLink(17));
 };
 
 /* ================= TASKS ================= */
 S.tasks = function () {
   var h = UI.header(t('tasks'), '#/more', fab('#/form/task', t('add')));
   ['daily', 'weekly', 'monthly', 'once'].forEach(function (fq) {
-    var list = DB.all('tasks').filter(function (x) { return x.freq === fq; }); if (!list.length) return;
+    var list = DB.all('tasks').filter(function (x) { return x.freq === fq && C.taskInMode(x); }); if (!list.length) return;
     var d = list.filter(function (x) { return C.taskDone(x); }).length;
     h += '<h2>' + t(fq) + ' <small>' + t('tasks_done', { a: d, b: list.length }) + '</small></h2><div class="card">' + list.map(function (x) {
       return '<div class="flex"><label class="check big"><input type="checkbox" data-act="taskToggle" data-id="' + x.id + '"' + (C.taskDone(x) ? ' checked' : '') + '><span>' + (x.icon || '✅') + ' ' + esc(tr(x.title)) + '</span></label><a class="icon-btn sm" href="#/form/task/' + x.id + '">✏️</a></div>';
@@ -373,6 +380,7 @@ function repRange() {
   return { from: from, to: to > today ? today : to, toFull: to };
 }
 S.reports = function () {
+  if (C.mode() === 'broiler') return S.bReports();
   var R = repRange(), r = C.report(R.from, R.to);
   var h = UI.header(t('reports'), '#/more');
   h += UI.tabs([{ k: 'week', l: t('week') }, { k: 'month', l: t('month') }], ST.repPeriod, 'repPeriod');
@@ -430,7 +438,7 @@ S.csvRows = function (which) {
 
 /* ================= MORE ================= */
 S.more = function () {
-  var items = [['#/feed', '🌽', 'feed'], ['#/health', '💉', 'health'], ['#/eggs', '🥚', 'eggs'], ['#/reports', '📊', 'reports'],
+  var items = [['#/feed', '🌽', 'feed'], ['#/health', '💉', 'health'], C.mode() === 'broiler' ? ['#/weights', '⚖️', 'b_weights'] : ['#/eggs', '🥚', 'eggs'], ['#/reports', '📊', 'reports'],
     ['#/contacts', '👥', 'contacts'], ['#/prices', '🏷️', 'prices'], ['#/projects', '🎯', 'projects'], ['#/tasks', '✅', 'tasks'],
     ['#/plan', '🧮', 'plan'], ['#/help', '🆘', 'quick_help'], ['#/glossary', '📖', 'glossary'], ['#/settings', '⚙️', 'settings']];
   return UI.header(t('more')) + '<div class="grid-btns">' + items.map(function (i) { return '<a class="gbtn" href="' + i[0] + '"><span>' + i[1] + '</span>' + t(i[2]) + '</a>'; }).join('') + '</div>';
@@ -442,6 +450,7 @@ S.settings = function () {
   h += '<div class="card"><div class="field"><label>🌍 ' + t('language') + '</label><div class="chips">' + LANGS.map(function (l) { return '<button class="chip' + (s.lang === l.key ? ' on' : '') + '" data-act="setLang" data-v="' + l.key + '">' + l.label + '</button>'; }).join('') + '</div></div>' +
     '<div class="field"><label>💵 ' + t('main_currency') + '</label><div class="chips"><button class="chip' + (s.currency === 'USD' ? ' on' : '') + '" data-act="setCur" data-v="USD">$ USD</button><button class="chip' + (s.currency === 'CDF' ? ' on' : '') + '" data-act="setCur" data-v="CDF">FC (CDF)</button></div></div>' +
     '<div class="field"><label for="set-rate">💱 ' + t('rate') + '</label><div class="hint">' + t('rate_hint') + '</div><div class="row2"><input id="set-rate" type="number" inputmode="decimal" value="' + esc(s.rate) + '"><button class="btn green" data-act="saveRate">' + t('save') + '</button></div><div class="hint">1 $ = ' + C.num(s.rate) + ' FC' + (s.rateDate ? ' · ' + t('rate_updated', { d: C.fmtDate(s.rateDate, { day: 'numeric', month: 'short', year: 'numeric' }) }) : '') + '</div></div></div>';
+  h += '<div class="card"><div class="field"><label>🐔 ' + t('farm_type') + '</label><div class="chips">' + ['layer', 'broiler', 'both'].map(function (k) { return '<button class="chip' + (C.farmType() === k ? ' on' : '') + '" data-act="setFarmType" data-v="' + k + '">' + FT_ICONS[k] + ' ' + t('ft_' + k) + '</button>'; }).join('') + '</div><div class="hint">' + t('farm_type_hint') + '</div></div></div>';
   h += '<div class="card"><div class="field"><label for="set-farm">🏡 ' + t('farm_name') + '</label><input id="set-farm" data-set="farmName" value="' + esc(s.farmName) + '"></div>' +
     '<div class="field"><label for="set-owner">🙂 ' + t('owner_name') + '</label><input id="set-owner" data-set="ownerName" value="' + esc(s.ownerName) + '"></div>' +
     '<div class="field"><label for="set-zone">📍 ' + t('zone') + '</label><select id="set-zone" data-set="zone">' + REF.zones.map(function (z) { return '<option value="' + z.key + '"' + (s.zone === z.key ? ' selected' : '') + '>' + esc(tr(z.name)) + '</option>'; }).join('') + '</select><div class="hint">' + esc(tr((REF.zones.find(function (z) { return z.key === s.zone; }) || {}).note)) + '</div></div>' +
@@ -459,6 +468,7 @@ S.settings = function () {
    prices, Rwanda/Uganda/Kenya chick prices) — she must replace them with Bukavu prices. */
 var PLAN_DEF = { birds: 300, start: 'pol', priceDoc: 1.5, pricePol: 8, feedBag: 27, growBag: 28, tray: 6, house: 1500, labour: 60, transport: 8, trips: 2, lay: 75, mort: 5, other: 40, heat: 60 };
 S.plan = function () {
+  if (C.mode() === 'broiler') return S.bPlan();
   var P = Object.assign({}, PLAN_DEF, DB.settings.plan || {}), z = REF.zones.find(function (x) { return x.key === DB.settings.zone; }) || REF.zones[0];
   var cur = C.cur(), k = cur === 'CDF' ? +DB.settings.rate : 1;
   function inp(key, label, hint, money) {
@@ -518,26 +528,29 @@ function planResult(P, z) {
 /* ================= COURSE (index; lessons come in phase 3) ================= */
 S.course = function () {
   var h = UI.header(t('course'));
-  var doneN = REF.modules.filter(function (m) { return ((DB.settings.progress || {})[m.id] || {}).done; }).length;
-  h += '<div class="card"><small>' + t('progress') + ' : ' + doneN + ' / ' + REF.modules.length + '</small><div class="bar"><i style="width:' + (doneN / REF.modules.length * 100) + '%"></i></div></div>';
+  var tab = ST.courseTab || C.mode(), MODS = tab === 'broiler' ? REF.bModules : REF.modules;
+  if (C.farmType() === 'both' || tab !== C.mode()) h += UI.tabs([{ k: 'layer', l: '🥚 ' + t('ft_layer') }, { k: 'broiler', l: '🍗 ' + t('ft_broiler') }], tab, 'courseTab');
+  else h += '<p class="hint">' + t('course_other', { c: C.mode() === 'broiler' ? '🥚 ' + t('ft_layer') : '🍗 ' + t('ft_broiler') }) + ' <button class="btn small ghost" data-act="courseTab" data-v="' + (C.mode() === 'broiler' ? 'layer' : 'broiler') + '">' + t('see') + ' →</button></p>';
+  var doneN = MODS.filter(function (m) { return ((DB.settings.progress || {})[m.id] || {}).done; }).length;
+  h += '<div class="card"><small>' + t('progress') + ' : ' + doneN + ' / ' + MODS.length + '</small><div class="bar"><i style="width:' + (doneN / MODS.length * 100) + '%"></i></div></div>';
   h += '<div class="row2"><a class="btn red" href="#/help">🆘 ' + t('quick_help') + '</a><a class="btn ghost" href="#/glossary">📖 ' + t('glossary') + '</a></div>';
-  h += '<div class="card list">' + REF.modules.map(function (m) {
+  h += '<div class="card list">' + MODS.map(function (m) {
     var has = window.LESSONS && LESSONS[m.id], p = (DB.settings.progress || {})[m.id] || {};
     var right = !has ? '⏳' : (p.done ? '<span class="pill st-green">✓ ' + (p.score || '') + '/' + LESSONS[m.id].quiz.length + '</span>' : '›');
-    return row(m.icon + ' <b>' + m.id + '.</b> ' + esc(tr(m.title)), has ? '⏱ ' + (LESSONS[m.id].min || 8) + ' min' : t('coming_soon'), right, '#/course/' + m.id);
+    return row(m.icon + ' <b>' + C.modNum(m.id) + '.</b> ' + esc(tr(m.title)), has ? '⏱ ' + (LESSONS[m.id].min || 8) + ' min' : t('coming_soon'), right, '#/course/' + m.id);
   }).join('') + '</div>';
   return h;
 };
 S.lesson = function (id) {
   if (window.LESSONS && LESSONS[id] && window.renderLesson) return renderLesson(+id);
-  var m = REF.modules.find(function (x) { return x.id === +id; }) || {};
+  var m = C.findModule(+id) || {};
   return UI.header(m.icon + ' ' + tr(m.title), '#/course') + '<div class="card center"><div class="big-emoji">📚⏳</div><p>' + t('coming_soon') + '</p></div>';
 };
 S.help = function (id) {
   if (id && window.renderHelp) return renderHelp(id);
   var h = UI.header('🆘 ' + t('quick_help'), '#/course');
   if (id) { var hp = REF.help.find(function (x) { return x.id === id; }) || {}; return UI.header(hp.icon + ' ' + tr(hp.title), '#/help') + '<div class="card center"><p>' + t('coming_soon') + '</p>' + UI.lessonLink(hp.module) + '</div>'; }
-  return h + '<div class="card list">' + REF.help.map(function (x) { return row(x.icon + ' ' + esc(tr(x.title)), '', '›', '#/help/' + x.id); }).join('') + '</div>';
+  return h + '<div class="card list">' + REF.help.filter(function (x) { return !x.mode || x.mode === C.mode(); }).map(function (x) { return row(x.icon + ' ' + esc(tr(x.title)), '', '›', '#/help/' + x.id); }).join('') + '</div>';
 };
 S.glossary = function () {
   if (window.renderGlossary) return renderGlossary();

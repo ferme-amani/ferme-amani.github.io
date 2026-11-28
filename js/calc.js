@@ -50,22 +50,36 @@ C.trays = function (n) { n = Math.max(0, Math.round(n)); return { t: Math.floor(
 /* ---------- flocks ---------- */
 C.ageDays = function (f, date) { return C.diff(f.arrival, date || C.today()) + (+f.ageArrival || 0) * 7; };
 C.ageWeeks = function (f, date) { return Math.floor(C.ageDays(f, date) / 7); };
-C.stage = function (f, date) { var w = C.ageDays(f, date) / 7; return w < 6 ? 'chick' : (w < 18 ? 'grower' : 'layer'); };
+C.stage = function (f, date) {
+  if (C.isB(f)) { var d = C.ageDays(f, date); return d <= REF.bPhase.starter ? 'b_starter' : (d <= REF.bPhase.grower ? 'b_grower' : 'b_finisher'); }
+  var w = C.ageDays(f, date) / 7; return w < 6 ? 'chick' : (w < 18 ? 'grower' : 'layer');
+};
+/* ---------- farm mode: layers (eggs) or broilers (meat). Every flock has kind 'layer' (default) or 'broiler'. ---------- */
+C.farmType = function () { return DB.settings.farmType || 'layer'; };
+C.mode = function () { var ft = C.farmType(); return ft === 'both' ? (DB.settings.mode === 'broiler' ? 'broiler' : 'layer') : ft; };
+C.isB = function (f) { return !!f && f.kind === 'broiler'; };
+C.kindOf = function (f) { return f && f.kind === 'broiler' ? 'broiler' : 'layer'; };
+/* a record belongs to the current mode if it has no flock, or its flock is of the current kind */
+C.inMode = function (r) { var f = r && r.flockId && DB.get('flocks', r.flockId); return !f || C.kindOf(f) === C.mode(); };
+C.feedTypes = function (mode) { return (mode || C.mode()) === 'broiler' ? REF.bFeedTypes : REF.feedTypes; };
+C.feedInMode = function (type) { return C.feedTypes().indexOf(type) >= 0; };
 C.feedTypeFor = function (stage) { return stage; };
 C.deathsOf = function (fid, upto, from) {
   return DB.all('deaths').filter(function (d) { return d.flockId === fid && d.date <= upto && (!from || d.date >= from); })
     .reduce(function (s, d) { return s + (+d.count || 0); }, 0);
 };
 C.soldOf = function (fid, upto) {
-  return DB.all('sales').filter(function (s) { return s.item === 'hens' && s.flockId === fid && s.date <= upto; })
-    .reduce(function (s, r) { return s + (+r.qty || 0); }, 0);
+  return DB.all('sales').filter(function (s) { return (s.item === 'hens' || s.item === 'broilers') && s.flockId === fid && s.date <= upto; })
+    .reduce(function (s, r) { return s + (r.unit === 'kg' ? (+r.birds || 0) : (+r.qty || 0)); }, 0);
 };
 C.alive = function (f, date) {
   date = date || C.today();
   if (date < f.arrival) return 0;
   return Math.max(0, (+f.count || 0) - C.deathsOf(f.id, date) - C.soldOf(f.id, date));
 };
-C.activeFlocks = function () { return DB.all('flocks').filter(function (f) { return f.status !== 'closed'; }); };
+C.allActive = function () { return DB.all('flocks').filter(function (f) { return f.status !== 'closed'; }); };
+/* active flocks of the current mode (layers or broilers): what the screens and forms show */
+C.activeFlocks = function () { var m = C.mode(); return C.allActive().filter(function (f) { return C.kindOf(f) === m; }); };
 C.totalAlive = function (date) { return C.activeFlocks().reduce(function (s, f) { return s + C.alive(f, date); }, 0); };
 C.layerFlocks = function (date) { return C.activeFlocks().filter(function (f) { return C.stage(f, date) === 'layer'; }); };
 
@@ -114,6 +128,7 @@ C.dailyUse = function (type) {
   var n = Object.keys(days).length;
   if (n >= 2) return { kg: recs.reduce(function (s, r) { return s + (+r.kg || 0); }, 0) / n, est: false };
   var birds = C.activeFlocks().filter(function (f) { return C.stage(f) === type; }).reduce(function (s, f) { return s + C.alive(f); }, 0);
+  if (type.indexOf('b_') === 0) return { kg: C.activeFlocks().filter(function (f) { return C.stage(f) === type; }).reduce(function (s, f) { return s + C.alive(f) * C.bGuide(C.ageDays(f)).day; }, 0) / 1000, est: true };
   return { kg: birds * (REF.feedPerBird[type] || 0) / 1000, est: true };
 };
 C.feedDaysLeft = function (type) {
@@ -125,17 +140,17 @@ C.pricePerKg = function (type) {
   var kg = 0, money = 0; recs.forEach(function (r) { kg += +r.kg; money += C.recAmt(r); });
   return kg ? money / kg : 0;
 };
-C.feedCost = function (from, to, fid) {
+C.feedCost = function (from, to, fid, modeOnly) {
   var cost = 0;
   DB.all('feedUse').forEach(function (r) {
-    if (r.date >= from && r.date <= to && (!fid || r.flockId === fid)) cost += (+r.kg || 0) * C.pricePerKg(r.type);
+    if (r.date >= from && r.date <= to && (!fid || r.flockId === fid) && (!modeOnly || C.feedInMode(r.type))) cost += (+r.kg || 0) * C.pricePerKg(r.type);
   });
   return cost;
 };
 C.neededFeedTypes = function () {
   var s = {}; C.activeFlocks().forEach(function (f) { s[C.stage(f)] = 1; });
   DB.all('feedBuys').forEach(function (r) { if (r.type !== 'ingredient' && C.feedStock(r.type) > 0) s[r.type] = 1; });
-  return REF.feedTypes.filter(function (x) { return s[x]; });
+  return C.feedTypes().filter(function (x) { return s[x]; });
 };
 
 /* ---------- money in / out ---------- */
@@ -189,6 +204,7 @@ C.makeSchedule = function (f) {
     if (day < startDay) return;
     list.push({ flockId: f.id, kind: kind, key: key, day: day, due: C.addDays(f.arrival, day - startDay), done: false, name: name || null });
   }
+  if (C.isB(f)) { REF.bVaccines.forEach(function (v) { if (v.day > 0 && v.day < (+f.targetDays || 42)) push('vax', v.key, v.day); }); return list; }
   REF.vaccines.forEach(function (v) { if (v.day > 0 || startDay === 0) push('vax', v.key, v.day); });
   for (var d = 200; d <= 560; d += REF.ndBoosterEveryDays) push('vax', 'ndb', d);
   REF.dewormDays.forEach(function (d) { push('deworm', 'deworm', d); });
@@ -199,11 +215,11 @@ C.vaxName = function (v) {
   if (v.kind === 'deworm') return t('deworm');
   if (v.key === 'ndb') return 'Newcastle ' + ({ fr: 'rappel (ponte)', en: 'booster (laying)', sw: 'nyongeza (kutaga)' }[I18N.lang] || 'booster');
   if (v.name) return v.name;
-  var r = REF.vaccines.find(function (x) { return x.key === v.key; }); return r ? tr(r.name) : v.key;
+  var r = REF.vaccines.concat(REF.bVaccines).find(function (x) { return x.key === v.key; }); return r ? tr(r.name) : v.key;
 };
 C.vaxMethod = function (v) {
   if (v.kind === 'deworm') return t('m_water');
-  var r = REF.vaccines.find(function (x) { return x.key === v.key; }); return t('m_' + (r ? r.method : 'water'));
+  var r = REF.vaccines.concat(REF.bVaccines).find(function (x) { return x.key === v.key; }); return t('m_' + (r ? r.method : 'water'));
 };
 C.pendingVax = function () {
   var active = {}; C.activeFlocks().forEach(function (f) { active[f.id] = f; });
@@ -237,15 +253,15 @@ C.alerts = function () {
 
   // treatment withdrawal (food safety)
   DB.all('treatments').forEach(function (r) {
-    var w = +r.withdrawal || 0; if (!w) return;
+    var w = +r.withdrawal || 0; if (!w || !C.inMode(r)) return;
     var end = C.addDays(r.endDate || r.date, w);
-    if (end >= today) A.push({ lvl: 'red', icon: '💊', text: t('al_withdraw', { p: r.product, d: C.fmtDate(end) }), go: '#/health' });
+    if (end >= today) A.push({ lvl: 'red', icon: '💊', text: t(C.mode() === 'broiler' ? 'al_withdraw_b' : 'al_withdraw', { p: r.product, d: C.fmtDate(end) }), go: '#/health' });
   });
 
   // deaths last 24h / this week
   var alive = C.totalAlive(today) || 1;
-  var d24 = DB.all('deaths').filter(function (d) { return d.date >= C.addDays(today, -1); }).reduce(function (s, d) { return s + (+d.count || 0); }, 0);
-  var d7 = DB.all('deaths').filter(function (d) { return d.date >= C.addDays(today, -6); }).reduce(function (s, d) { return s + (+d.count || 0); }, 0);
+  var d24 = DB.all('deaths').filter(function (d) { return d.date >= C.addDays(today, -1) && C.inMode(d); }).reduce(function (s, d) { return s + (+d.count || 0); }, 0);
+  var d7 = DB.all('deaths').filter(function (d) { return d.date >= C.addDays(today, -6) && C.inMode(d); }).reduce(function (s, d) { return s + (+d.count || 0); }, 0);
   if (d24 >= Math.max(3, alive * 0.005)) A.push({ lvl: 'red', icon: '⚠️', text: t('al_death_red', { n: d24 }), go: '#/health', help: 'deaths', mod: 12 });
   else if (d7 / (alive + d7) * 100 >= 1) A.push({ lvl: 'orange', icon: '⚠️', text: t('al_death_orange', { p: (d7 / (alive + d7) * 100).toFixed(1) }), go: '#/health', mod: 12 });
 
@@ -270,6 +286,7 @@ C.alerts = function () {
   // eggs not recorded today (after 17:00)
   if (C.layerFlocks(today).length && !C.eggRecs(today, today).length && new Date().getHours() >= 17)
     A.push({ lvl: 'orange', icon: '🥚', text: t('al_noeggs'), go: '#/form/eggs' });
+  if (C.mode() === 'broiler' && C.bAlerts) A = A.concat(C.bAlerts());
 
   // debts older than 14 days
   C.debtsByCustomer().forEach(function (d) {
@@ -280,8 +297,9 @@ C.alerts = function () {
   // stale exchange rate / backup
   if (S.rateDate && C.diff(S.rateDate, today) > 30) A.push({ lvl: 'orange', icon: '💱', text: t('al_rate', { d: C.diff(S.rateDate, today) }), go: '#/settings' });
   var lb = S.lastBackup ? C.diff(S.lastBackup.slice(0, 10), today) : null;
-  if (!S.sample && DB.all('eggs').length > 7 && (lb == null || lb > 14)) A.push({ lvl: 'orange', icon: '💾', text: t('al_backup', { d: lb == null ? '∞' : lb }), go: '#/settings' });
+  if (!S.sample && DB.all('eggs').length + DB.all('feedUse').length > 7 && (lb == null || lb > 14)) A.push({ lvl: 'orange', icon: '💾', text: t('al_backup', { d: lb == null ? '∞' : lb }), go: '#/settings' });
 
+  if (C.mode() === 'broiler') A.forEach(function (x) { if (x.mod && x.mod < 100) x.mod = { 8: 106, 11: 107, 12: 107 }[x.mod] || null; });
   var order = { red: 0, orange: 1 };
   return A.sort(function (x, y) { return order[x.lvl] - order[y.lvl]; });
 };
@@ -293,8 +311,8 @@ C.report = function (from, to) {
   var running = 0; for (var k in out) if (k !== 'chicks' && k !== 'equipment') running += out[k];
   var inc = C.moneyIn(from, to), cost = C.moneyOut(from, to);
   var startAlive = C.activeFlocks().reduce(function (s, f) { return s + (f.arrival < from ? C.alive(f, C.addDays(from, -1)) : (f.arrival <= to ? +f.count : 0)); }, 0);
-  var deaths = DB.all('deaths').filter(function (d) { return C.inRange(d.date, from, to); }).reduce(function (s, d) { return s + (+d.count || 0); }, 0);
-  var feedKg = C.feedUsed(from, to), feedCost = C.feedCost(from, to);
+  var deaths = DB.all('deaths').filter(function (d) { return C.inRange(d.date, from, to) && C.inMode(d); }).reduce(function (s, d) { return s + (+d.count || 0); }, 0);
+  var feedKg = C.feedTypes().reduce(function (s, ty) { return s + C.feedUsed(from, to, ty); }, 0), feedCost = C.feedCost(from, to, null, true);
   var salesBy = {}; DB.all('sales').forEach(function (r) { if (C.inRange(r.date, from, to)) salesBy[r.item] = (salesBy[r.item] || 0) + C.recAmt(r); });
   var traysSold = DB.all('sales').filter(function (r) { return r.item === 'eggs' && C.inRange(r.date, from, to); })
     .reduce(function (s, r) { return s + (r.unit === 'egg' ? (+r.qty || 0) / 30 : (+r.qty || 0)); }, 0);
