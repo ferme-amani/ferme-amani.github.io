@@ -377,7 +377,7 @@ S.projects = function () {
       '<div class="bar"><i style="width:' + pct + '%"></i></div><small>' + t('progress') + ': ' + done + '/' + steps.length + '</small>' +
       (p.amount ? '<div class="bar money"><i style="width:' + money + '%"></i></div><small>' + t('saved_money') + ': ' + C.fmt(p.saved || 0, p.cur) + ' / ' + C.fmtRec(p) + '</small>' : '') +
       '<div class="steps">' + steps.map(function (s, i) { return '<label class="check"><input type="checkbox" data-act="projStep" data-id="' + p.id + '" data-i="' + i + '"' + (s.done ? ' checked' : '') + '><span>' + esc(s.text) + '</span></label>'; }).join('') + '</div>' +
-      (+p.birds > 0 ? '<a class="btn ghost" href="#/house/' + p.id + '">🏠 ' + t('hp_see', { n: C.num(p.birds) }) + '</a>' : '') + '</div>';
+      (+p.birds > 0 ? '<a class="btn ghost" href="#/house/' + p.id + '">🏠 ' + t('hp_see', { n: C.num(p.birds) }) + '</a>' : '') + (window.pbProj ? pbProj(p) : '') + '</div>';
   });
   return h + (C.mode() === 'broiler' ? UI.lessonLink(112) : UI.lessonLink(17));
 };
@@ -482,7 +482,7 @@ S.settings = function () {
     '<div class="field"><label for="set-km">🚚 ' + t('km_market') + '</label><input id="set-km" type="number" data-set="kmMarket" value="' + esc(s.kmMarket != null ? s.kmMarket : (REF.zones.find(function (z) { return z.key === s.zone; }) || {}).km) + '"></div></div>';
   h += '<div class="card"><h3>💾 ' + t('backup') + '</h3><p class="hint">' + t('last_backup', { d: s.lastBackup ? C.fmtDate(s.lastBackup.slice(0, 10), { day: 'numeric', month: 'short', year: 'numeric' }) : t('never') }) + '</p>' +
     '<div class="stack"><button class="btn green big" data-act="backupShare">📤 ' + t('backup_share') + '</button><button class="btn ghost" data-act="backupDownload">⬇ ' + t('backup_do') + '</button>' +
-    '<label class="btn ghost">⬆ ' + t('restore') + '<input type="file" accept=".json,application/json" id="restore-file" hidden></label></div><p class="hint">👀 ' + t('viewer_note') + '</p></div>';
+    '<label class="btn ghost">⬆ ' + t('restore') + '<input type="file" accept=".json,application/json,.sqlite,.sqlite3,.db,application/vnd.sqlite3,application/x-sqlite3,application/octet-stream" id="restore-file" hidden></label></div><p class="hint">👀 ' + t('viewer_note') + '</p></div>';
   h += '<div class="stack"><button class="btn ghost" data-act="replayTour">🧭 ' + t('replay_tour') + '</button>' + (DB.all('flocks').length ? '' : '<button class="btn ghost" data-act="loadSample">🧪 ' + t('load_sample') + '</button>') + '<button class="btn ghost red-t" data-act="resetAll">🗑 ' + t('reset_all') + '</button></div>';
   h += '<p class="hint center">' + t('app_name') + ' · v1 · ' + t('storage_ok') + '</p>';
   return h;

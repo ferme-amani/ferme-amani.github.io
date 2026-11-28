@@ -9,7 +9,8 @@ French, English and Swahili (draft). Works offline once opened, uses little data
 - **Two sides:** in Settings → *What I raise*, choose layers, meat chickens or both. With both, the 🥚/🍗 button in the top bar switches sides. Customers, money and backups are shared.
 - **Meat-chicken tools:** batches with a sale-day countdown, weekly weighing against the Cobb/Ross guide, feed conversion, money and minimum price per batch, starter/grower/finisher feed stock, a batch planner, and "sell now or wait" and "cost per chicken" calculators.
 - **Tools:** flocks, daily eggs (hen-day %), feed stock, health and vaccine reminders, sales and debts, expenses, customers and suppliers, market prices, projects, tasks, reports (share, print, CSV), and a business planner.
-- **Data:** stays on the phone (browser storage). Nothing is sent to a server. Back up from Settings and send the file by WhatsApp.
+- **My price list:** one place (Market prices → 📒 My price list) for the prices used to plan. It can copy the latest market prices, both planners start from it, and each new project keeps a copy so you can see later what changed.
+- **Data:** stays on the phone (browser storage). Nothing is sent to a server. Back up from Settings and send the file by WhatsApp. Settings can also export a .sqlite database, and "Restore a backup" opens either file.
 
 ## Hosting (GitHub Pages, free)
 
@@ -24,7 +25,7 @@ Because the repository is named `ferme-amani.github.io`, the app is served at th
 ### Updating the app later
 
 1. Change the files.
-2. Raise the version in `sw.js` (`var CACHE = 'layerfarm-v17'` → `v18`). Without this, phones keep the old version.
+2. Raise the version in `sw.js` (`var CACHE = 'layerfarm-v18'` → `v19`). Without this, phones keep the old version.
 3. Commit and push to `main`:
    ```bash
    git push origin main

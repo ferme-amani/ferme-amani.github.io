@@ -59,8 +59,12 @@ APP.bindPage = function (root, name) {
     if (rf) rf.addEventListener('change', function () {
       var file = rf.files[0]; if (!file) return;
       var rd = new FileReader();
-      rd.onload = function () { APP.restorePreview(rd.result); rf.value = ''; };
-      rd.readAsText(file);
+      rd.onload = function () {
+        var bytes = new Uint8Array(rd.result); rf.value = '';
+        if (window.SQ && SQ.isSqlite(bytes)) return SQ.open(bytes);   // a .sqlite file made by this app
+        APP.restorePreview(new TextDecoder('utf-8').decode(bytes));
+      };
+      rd.readAsArrayBuffer(file);
     });
   }
   if (name === 'plan') {

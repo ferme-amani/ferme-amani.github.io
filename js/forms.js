@@ -312,7 +312,7 @@ function renderForm(type, id) {
   var ex = id ? DB.get(F.col, id) : null;
   var vals = (F.values && F.values(ex)) || (ex ? Object.assign({}, ex) : {});
   var form = UI.form({
-    fields: F.fields(ex), values: vals, live: F.live, intro: F.intro ? F.intro() : null,
+    fields: F.fields(ex), values: vals, live: F.live, intro: F.intro ? F.intro(ex) : null,
     onSave: function (v) {
       var rec = F.save(v, ex);
       UI.toast(t('saved'));
