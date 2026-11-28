@@ -308,7 +308,7 @@ var SAMPLE = {
     }
     DB.addMany('prices', [{ date: C.addDays(today, -30), item: 'feed_layer', amount: 27, cur: 'USD', rate: rate, place: 'Nyawera' }, { date: C.addDays(today, -5), item: 'feed_layer', amount: 29, cur: 'USD', rate: rate, place: 'Nyawera' }]);
     DB.add('treatments', { flockId: f1.id, date: C.addDays(today, -3), product: 'Anticoccidien (exemple)', reason: 'Fientes molles', dose: '1 g / L', days: 3, endDate: C.addDays(today, -1), withdrawal: 3, amount: 12, cur: 'USD', rate: rate });
-    DB.add('projects', { name: 'Nouveau poulailler (500 poules)', amount: 2500, cur: 'USD', rate: rate, saved: 600, deadline: C.addDays(today, 180), steps: [{ text: 'Trouver le terrain', done: true }, { text: 'Demander 3 devis pour les tôles', done: false }, { text: 'Construire les murs', done: false }, { text: 'Acheter mangeoires et abreuvoirs', done: false }] });
+    DB.add('projects', { name: 'Nouveau poulailler (500 poules)', birds: 500, kind: 'layer', amount: 2500, cur: 'USD', rate: rate, saved: 600, deadline: C.addDays(today, 180), steps: [{ text: 'Trouver le terrain', done: true }, { text: 'Demander 3 devis pour les tôles', done: false }, { text: 'Construire les murs', done: false }, { text: 'Acheter mangeoires et abreuvoirs', done: false }] });
     if (C.farmType() !== 'layer') SAMPLE.broiler(rate, feedSup, cust);
     if (C.farmType() === 'broiler') { var lf = DB.all('flocks').filter(function (f) { return !C.isB(f); }).map(function (f) { return f.id; });
       ['eggs', 'feedUse', 'deaths', 'treatments', 'vaccinations'].forEach(function (c) { DB.removeWhere(c, function (r) { return lf.indexOf(r.flockId) >= 0; }); });

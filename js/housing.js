@@ -14,16 +14,19 @@ var HOUSE_PARTS = [
 ];
 
 ANIM.housebuild = function (b) {
-  var v = (b && b.v) || 'build|' + ((b && b.side) || (C.mode() === 'broiler' ? 'broiler' : 'layer'));
-  var view = v.split('|')[0], side = v.split('|')[1] || 'layer', btn = function (k, l) { return '<button class="chip' + (view === k ? ' on' : '') + '" data-act="animVariant" data-k="housebuild" data-v="' + k + '|' + side + '">' + esc(bi(l)) + '</button>'; };
+  var side0 = (b && b.side) || (C.mode() === 'broiler' ? 'broiler' : 'layer');
+  var v = (b && b.v) || 'build|' + side0 + '|' + ((b && b.birds) || C.houseBirds(side0));
+  var parts = v.split('|'), view = parts[0], side = parts[1] || 'layer', birds = +parts[2] || C.houseBirds(side), P = C.housePlan(birds, side);
+  var btn = function (k, l) { return '<button class="chip' + (view === k ? ' on' : '') + '" data-act="animVariant" data-k="housebuild" data-v="' + k + '|' + side + '|' + birds + '">' + esc(bi(l)) + '</button>'; };
   var tabs = '<div class="chips anim-tabs">' + btn('build', ['🔨 Construction', '🔨 How it is built', '🔨 Ujenzi']) + btn('top', ['🧭 Vu de dessus', '🧭 Seen from above', '🧭 Kutoka juu']) + '</div>';
-  return '<div class="anim-in">' + tabs + (view === 'top' ? houseTop(side) : houseBuild(side)) + '</div>';
+  var head = '<p class="hint center">🏠 ' + esc(t('hp_for', { n: C.num(birds), k: t(side === 'broiler' ? 'hp_chickens' : 'hp_hens'), w: hm(P.W), l: hm(P.L) })) + '</p>';
+  return '<div class="anim-in">' + tabs + head + (view === 'top' ? houseTop(side, P) : houseBuild(side, P)) + '</div>';
 };
 
 function appear(i, inner) { return '<g opacity="0">' + inner + '<animate attributeName="opacity" from="0" to="1" begin="' + (0.3 + i * 0.75).toFixed(2) + 's" dur=".5s" fill="freeze"/></g>'; }
 function num(n, x, y) { return '<circle cx="' + x + '" cy="' + y + '" r="8" fill="#1f8a4c"/><text x="' + x + '" y="' + (y + 3.5) + '" text-anchor="middle" class="at w b" style="font-size:10px">' + n + '</text>'; }
 
-function houseBuild(side) {
+function houseBuild(side, P) {
   var G = 196, s = '<svg viewBox="0 0 320 250" class="asvg"><defs><pattern id="hmesh" width="5" height="5" patternUnits="userSpaceOnUse"><path d="M0,0 L5,5 M5,0 L0,5" stroke="#8d948f" stroke-width=".6"/></pattern>' +
     '<pattern id="hbrick" width="12" height="7" patternUnits="userSpaceOnUse"><rect width="12" height="7" fill="#c9774a"/><path d="M0,6.5 H12 M6,0 V3.5 M0,3.5 H12 M0,0 V3.5" stroke="#f3e5bf" stroke-width=".8"/></pattern></defs>';
   s += '<rect x="0" y="' + G + '" width="320" height="8" fill="#b7a27a"/>';
@@ -36,13 +39,13 @@ function houseBuild(side) {
   s += appear(2, '<rect x="37" y="86" width="6" height="' + (G - 36 - 86) + '" fill="#8a6a45"/><rect x="277" y="86" width="6" height="' + (G - 36 - 86) + '" fill="#8a6a45"/>' + num(3, 52, 100));
   // 4 mesh (and buried part)
   s += appear(3, '<rect x="36" y="90" width="8" height="' + (G - 36 - 90) + '" fill="url(#hmesh)"/><rect x="276" y="90" width="8" height="' + (G - 36 - 90) + '" fill="url(#hmesh)"/>' +
-    '<rect x="276" y="' + G + '" width="8" height="8" fill="url(#hmesh)"/><rect x="36" y="' + G + '" width="8" height="8" fill="url(#hmesh)"/>' + num(4, 268, 112));
+    '<rect x="276" y="' + G + '" width="8" height="8" fill="url(#hmesh)"/><rect x="36" y="' + G + '" width="8" height="8" fill="url(#hmesh)"/>' + num(4, 290, 140));
   // 5 roof with overhang
   s += appear(4, '<path d="M8,94 L160,42 L312,94" fill="none" stroke="#6b746f" stroke-width="6" stroke-linejoin="round"/>' + num(5, 160, 30) +
-    '<path d="M8,104 H36" stroke="#555" stroke-width="1"/><path d="M8,100 v8 M36,100 v8" stroke="#555"/>' + txt(22, 118, ['≈ 1 m', '≈ 1 m', '≈ m 1'], { cls: 'sm' }));
+    '<path d="M8,80 H36" stroke="#555" stroke-width="1"/><path d="M8,76 v8 M36,76 v8" stroke="#555"/>' + txt(22, 72, ['≈ 1 m', '≈ 1 m', '≈ m 1'], { cls: 'sm' }));
   // 6 curtain on the windy side, opening from the top
-  s += appear(5, '<rect x="26" y="92" width="7" height="' + (G - 36 - 92) + '" fill="#b9935e"><animate attributeName="y" values="92;118;118;92" dur="6s" begin="5s" repeatCount="indefinite"/><animate attributeName="height" values="' + (G - 36 - 92) + ';' + (G - 36 - 118) + ';' + (G - 36 - 118) + ';' + (G - 36 - 92) + '" dur="6s" begin="5s" repeatCount="indefinite"/></rect>' + num(6, 16, 140) +
-    '<path d="M0,0 h14 m-5,-4 l5,4 l-5,4" stroke="#2e7bc4" stroke-width="2" fill="none" transform="translate(2,80)"/>' + txt(4, 74, ['vent', 'wind', 'upepo'], { cls: 'sm', a: 'start' }));
+  s += appear(5, '<rect x="26" y="92" width="7" height="' + (G - 36 - 92) + '" fill="#b9935e"><animate attributeName="y" values="92;118;118;92" dur="6s" begin="5s" repeatCount="indefinite"/><animate attributeName="height" values="' + (G - 36 - 92) + ';' + (G - 36 - 118) + ';' + (G - 36 - 118) + ';' + (G - 36 - 92) + '" dur="6s" begin="5s" repeatCount="indefinite"/></rect>' + num(6, 16, 174) +
+    '<path d="M0,0 h14 m-5,-4 l5,4 l-5,4" stroke="#2e7bc4" stroke-width="2" fill="none" transform="translate(2,130)"/>' + txt(4, 124, ['vent', 'wind', 'upepo'], { cls: 'sm', a: 'start' }));
   // 7 litter
   s += appear(6, '<rect x="46" y="' + (G - 14) + '" width="228" height="6" fill="#e6cf95"/>' + num(7, 200, G - 24));
   // interior: layers or meat chickens
@@ -52,33 +55,39 @@ function houseBuild(side) {
       [70, 84, 104, 118].map(function (x, i) { return '<circle cx="' + x + '" cy="' + (G - 17 - (i % 2) * 2) + '" r="3.2" fill="#ffd84a" stroke="#c9a000" stroke-width=".6"/>'; }).join('') +
       '<rect x="176" y="150" width="8" height="26" fill="#8d948f"/><path d="M168,176 h24" stroke="#6b746f" stroke-width="4"/><path d="M216,176 q8,-14 16,0 z" fill="#2e7bc4"/>' +
       hen(150, G - 22, .55) + hen(205, G - 22, .55, true) + hen(250, G - 22, .55) +
-      txt(96, 124, ['coin de démarrage', 'brooding corner', 'kona ya kulelea'], { cls: 'sm' });
+      '<text x="96" y="112" class="at sm" text-anchor="middle">' + esc(bi(['démarrage', 'brooding', 'kulelea'])) + '</text><text x="96" y="123" class="at sm b" text-anchor="middle">≈ ' + hm(P.brood) + ' m²</text>';
   } else {
     inside = '<rect x="236" y="134" width="36" height="12" fill="#8a6a45"/><rect x="238" y="122" width="10" height="12" fill="#6b4a2b"/><rect x="250" y="122" width="10" height="12" fill="#6b4a2b"/><rect x="262" y="122" width="10" height="12" fill="#6b4a2b"/>' +
-      txt(254, 116, ['nids', 'nests', 'viota'], { cls: 'sm' }) + '<path d="M60,182 L80,140 M100,182 L80,140 M66,170 H94 M72,156 H88" stroke="#8a6a45" stroke-width="3"/>' + txt(80, 134, ['perchoir', 'perch', 'kitulio'], { cls: 'sm' }) +
+      '<text x="254" y="106" class="at sm" text-anchor="middle">' + esc(bi(['nids', 'nests', 'viota'])) + '</text><text x="254" y="117" class="at sm b" text-anchor="middle">' + P.nests[0] + '–' + P.nests[1] + '</text>' + '<path d="M60,182 L80,140 M100,182 L80,140 M66,170 H94 M72,156 H88" stroke="#8a6a45" stroke-width="3"/>' + '<text x="80" y="122" class="at sm" text-anchor="middle">' + esc(bi(['perchoirs', 'perches', 'vitulio'])) + '</text><text x="80" y="133" class="at sm b" text-anchor="middle">' + hm(P.perch[0]) + '–' + hm(P.perch[1]) + ' m</text>' +
       '<rect x="150" y="150" width="8" height="26" fill="#8d948f"/><path d="M142,176 h24" stroke="#6b746f" stroke-width="4"/>' + hen(120, G - 22, .6) + hen(195, G - 22, .6, true);
   }
   s += appear(7, inside);
   // 8 width
-  s += appear(8, '<path d="M40,' + (G + 16) + ' H280" stroke="#555" stroke-width="1"/><path d="M40,' + (G + 12) + ' v8 M280,' + (G + 12) + ' v8" stroke="#555"/>' + num(8, 160, G + 16) + txt(200, G + 30, ['6–8 m', '6–8 m', 'm 6–8'], { cls: 'sm b' }));
+  s += appear(8, '<path d="M40,' + (G + 16) + ' H280" stroke="#555" stroke-width="1"/><path d="M40,' + (G + 12) + ' v8 M280,' + (G + 12) + ' v8" stroke="#555"/>' + num(8, 160, G + 16) + '<text x="200" y="' + (G + 30) + '" class="at sm b" text-anchor="middle">' + hm(P.W) + ' m</text>');
   // air moving above the birds once built
   s += [0, 1].map(function (i) { return '<path d="M0,0 h12 m-4,-4 l4,4 l-4,4" stroke="#2e7bc4" stroke-width="2" fill="none" opacity="0"><animate attributeName="opacity" from="0" to=".9" begin="' + (7 + i * 1.7) + 's" dur=".3s" fill="freeze"/><animateMotion dur="3.5s" begin="' + (7 + i * 1.7) + 's" repeatCount="indefinite" path="M40,' + (104 + i * 12) + ' H280"/></path>'; }).join('');
   s += txt(160, 246, ['L’air passe au-dessus des oiseaux, pas sur eux', 'Air passes above the birds, not onto them', 'Hewa inapita juu ya kuku, si juu yao moja kwa moja'], { cls: 'sm' });
-  var legend = '<ol class="house-legend">' + HOUSE_PARTS.map(function (p) { return '<li>' + esc(bi(p)) + '</li>'; }).join('') + '</ol>';
+  var legend = '<ol class="house-legend">' + HOUSE_PARTS.map(function (p, i) { return '<li>' + esc(i === 7 ? t('hp_width_l', { w: hm(P.W), l: hm(P.L) }) : bi(p)) + '</li>'; }).join('') + '</ol>';
   return s + '</svg>' + legend;
 }
 
-function houseTop(side) {
+function houseTop(side, P) {
   var s = '<svg viewBox="0 0 320 250" class="asvg">';
+  /* the house is drawn to scale: its length runs east–west */
+  var k = Math.min(170 / P.L, 70 / P.W), hw = P.L * k, hh = P.W * k, hx = 160 - hw / 2 - 10, hy = 125 - hh / 2;
   // fence
   s += '<rect x="20" y="40" width="280" height="170" rx="6" fill="none" stroke="#8a6a45" stroke-width="2" stroke-dasharray="6 4"/>' + txt(26, 54, ['clôture', 'fence', 'uzio'], { cls: 'sm', a: 'start' });
   // house: long sides north and south
-  s += '<rect x="70" y="95" width="180" height="60" fill="#f3e5bf" stroke="#6b746f" stroke-width="4"/>' + txt(160, 122, side === 'broiler' ? ['Poulailler (poulets de chair)', 'House (meat chickens)', 'Banda (kuku wa nyama)'] : ['Poulailler (pondeuses)', 'House (layers)', 'Banda (kuku wa mayai)'], { cls: 'b' }) +
-    txt(160, 138, ['côté long au nord et au sud', 'long sides north and south', 'pande ndefu kaskazini na kusini'], { cls: 'sm' });
+  s += '<rect x="' + hx + '" y="' + hy + '" width="' + hw + '" height="' + hh + '" fill="#f3e5bf" stroke="#6b746f" stroke-width="3"/>' +
+    '<text x="' + (hx + hw / 2) + '" y="' + (hy + hh / 2 + 4) + '" class="at sm b" text-anchor="middle">' + hm(P.W) + ' × ' + hm(P.L) + ' m</text>' +
+    '<text x="' + (hx + hw / 2) + '" y="' + (hy + hh + 14) + '" class="at sm" text-anchor="middle">' + hm(P.L) + ' m</text>' +
+    '<text x="' + (hx - 4) + '" y="' + (hy + hh / 2 + 3) + '" class="at sm" text-anchor="end">' + hm(P.W) + ' m</text>';
+  if (side !== 'broiler') s += '<rect x="' + (hx + hw - 10) + '" y="' + (hy + 3) + '" width="6" height="' + Math.max(6, hh - 6) + '" fill="#6b4a2b"/>';
   // store, door, footbath
-  s += '<rect x="250" y="105" width="30" height="40" fill="#e1e3dd" stroke="#6b746f" stroke-width="2"/>' + txt(268, 90, ['magasin', 'store', 'stoo'], { cls: 'sm' }) +
-    '<rect x="96" y="155" width="20" height="5" fill="#1f8a4c"/><rect x="96" y="162" width="20" height="8" rx="2" fill="#2e7bc4" opacity=".6"/>' + txt(106, 182, ['porte + pédiluve', 'door + footbath', 'mlango + dawa ya miguu'], { cls: 'sm' });
-  if (side === 'broiler') s += '<rect x="76" y="101" width="40" height="22" fill="none" stroke="#e07b00" stroke-width="2" stroke-dasharray="3 2"/>';
+  s += '<rect x="' + (hx + hw) + '" y="' + (hy + hh / 2 - 14) + '" width="22" height="28" fill="#e1e3dd" stroke="#6b746f" stroke-width="2"/>' + '<text x="' + (hx + hw + 11) + '" y="' + (hy + hh / 2 - 18) + '" class="at sm" text-anchor="middle">' + esc(bi(['magasin', 'store', 'stoo'])) + '</text>' +
+    '<rect x="' + (hx + 12) + '" y="' + (hy + hh) + '" width="16" height="4" fill="#1f8a4c"/><rect x="' + (hx + 12) + '" y="' + (hy + hh + 5) + '" width="16" height="6" rx="2" fill="#2e7bc4" opacity=".6"/>' +
+    '<text x="' + (hx + 20) + '" y="' + (hy + hh + 24) + '" class="at sm" text-anchor="middle">' + esc(bi(['porte + pédiluve', 'door + footbath', 'mlango + dawa ya miguu'])) + '</text>';
+  if (side === 'broiler') { var bw = Math.sqrt(P.brood) * k; s += '<rect x="' + (hx + 4) + '" y="' + (hy + 4) + '" width="' + Math.min(hw - 8, bw) + '" height="' + Math.min(hh - 8, bw) + '" fill="none" stroke="#e07b00" stroke-width="2" stroke-dasharray="3 2"/>'; }
   // compass
   s += '<path d="M290,20 v-12 m-4,5 l4,-5 l4,5" stroke="#111" stroke-width="2" fill="none"/>' + txt(290, 34, ['N', 'N', 'K'], { cls: 'sm b' });
   // sun: morning in the east (right), evening in the west (left): it only reaches the short ends
@@ -88,7 +97,7 @@ function houseTop(side) {
   // wind on the long side
   s += [0, 1, 2].map(function (i) { return '<path d="M0,0 v12 m-4,-5 l4,5 l4,-5" stroke="#2e7bc4" stroke-width="2" fill="none"><animateMotion dur="2.5s" begin="-' + (i * 0.8) + 's" repeatCount="indefinite" path="M' + (110 + i * 50) + ',58 V88"/></path>'; }).join('') +
     txt(160, 34, ['vent → rideaux de ce côté', 'wind → curtains on this side', 'upepo → mapazia upande huu'], { cls: 'sm' });
-  s += txt(160, 194, ['Terrain plus haut, l’eau de pluie part loin du poulailler', 'Higher ground, rain water flows away from the house', 'Ardhi ya juu, maji ya mvua yanatoka mbali na banda'], { cls: 'sm' });
+  s += txt(160, 203, ['Terrain plus haut, l’eau de pluie part loin du poulailler', 'Higher ground, rain water flows away from the house', 'Ardhi ya juu, maji ya mvua yanatoka mbali na banda'], { cls: 'sm' });
   return s + '</svg>';
 }
 
@@ -134,6 +143,7 @@ function houseSection(side) {
       ['🚪', ['Porte à clé, pédiluve, magasin', 'Lockable door, footbath, store', 'Mlango wa ufunguo, dawa ya miguu, stoo']],
       [B ? '🔥' : '🪺', B ? ['Litière, matériel, tester le chauffage la nuit avant', 'Litter, equipment, test the heating the night before', 'Matandiko, vifaa, jaribu joto usiku kabla'] : ['Litière, nids, perchoirs, matériel', 'Litter, nests, perches, equipment', 'Matandiko, viota, vitulio, vifaa']]
     ], cap: ['Notez chaque achat de matériaux dans l’application (Dépense → Matériel) : vous saurez ce que le poulailler a coûté.', 'Record every materials purchase in the app (Expense → Equipment): you will know what the house cost.', 'Andika kila ununuzi wa vifaa kwenye programu (Matumizi → Vifaa): utajua banda liligharimu kiasi gani.'] },
+    { t: 'tool', href: '#/house', x: ['🏠 Calculer mon poulailler (taille, nids, matériel…)', '🏠 Work out my house (size, nests, equipment…)', '🏠 Hesabu banda langu (ukubwa, viota, vifaa…)'] },
     { t: 'tip', x: ['Avant de payer le maçon, **visitez un poulailler qui marche bien** près de chez vous, le jour **et** à la tombée de la nuit : regardez où vont le vent, la pluie et le soleil. Restez à l’extérieur (biosécurité).', 'Before paying the builder, **visit a house that works well** near you, by day **and** at dusk: see where wind, rain and sun go. Stay outside (biosecurity).', 'Kabla ya kumlipa fundi, **tembelea banda linalofanya kazi vizuri** karibu nawe, mchana **na** jioni: angalia upepo, mvua na jua vinakwenda wapi. Baki nje (kinga ya magonjwa).'] }
   ];
 }
@@ -152,3 +162,142 @@ function houseSection(side) {
   insert(4, 'layer', function (b) { return b.t === 'local'; });
   insert(104, 'broiler', function (b) { return b.t === 'ul'; });
 })();
+
+/* ================= house plan for a number of birds =================
+   Rules = the figures already taught in the course:
+   layers 4–5 hens/m² (4 in hot zones), nests 1 per 4–5 hens, perch 15–20 cm/hen, feeders and drinkers 1 per 25–30;
+   meat chickens ≈ 10/m² at the end (8 in hot zones, Ross: 20–25 kg/m², 16–18 in the hottest season), brooding 40 chicks/m² on day 1,
+   tube feeder 1 per 70, pans 1 per 45–80, bell drinkers 8 and mini drinkers 12 per 1 000 chicks, nipples 1 per 10–12;
+   width 6–8 m so air crosses (narrower for small houses), roof overhang ≈ 1 m, low wall 50–60 cm, litter 5–10 cm. */
+(function (W) { Object.keys(W).forEach(function (k) { STR.fr[k] = W[k][0]; STR.en[k] = W[k][1]; STR.sw[k] = W[k][2]; }); })({
+  house_plan: ['Plan du poulailler', 'House plan', 'Mpango wa banda'],
+  hp_for: ['Pour {n} {k} : {w} m × {l} m', 'For {n} {k}: {w} m × {l} m', 'Kwa {k} {n}: m {w} × m {l}'],
+  hp_hens: ['pondeuses', 'layers', 'kuku wa mayai'],
+  hp_chickens: ['poulets de chair', 'meat chickens', 'kuku wa nyama'],
+  hp_width_l: ['Largeur {w} m (l’air traverse), longueur {l} m', 'Width {w} m (air crosses), length {l} m', 'Upana m {w} (hewa inapita), urefu m {l}'],
+  hp_intro: ['Entrez le nombre d’oiseaux : les mesures, le dessin et la liste du matériel s’adaptent.', 'Enter the number of birds: the sizes, the drawing and the equipment list adapt.', 'Weka idadi ya kuku: vipimo, mchoro na orodha ya vifaa vinabadilika.'],
+  hp_birds: ['Nombre d’oiseaux (au maximum, le dernier jour)', 'Number of birds (the most, on the last day)', 'Idadi ya kuku (wengi zaidi, siku ya mwisho)'],
+  hp_from: ['Nombre pris de : {s}', 'Number taken from: {s}', 'Idadi imechukuliwa kutoka: {s}'],
+  hp_src_project: ['votre projet « {p} »', 'your project “{p}”', 'mradi wako “{p}”'],
+  hp_src_plan: ['le calculateur', 'the planner', 'kikokotoo'],
+  hp_src_flocks: ['vos oiseaux vivants', 'your live birds', 'kuku wako walio hai'],
+  hp_src_default: ['un exemple', 'an example', 'mfano'],
+  hp_size: ['Taille', 'Size', 'Ukubwa'],
+  hp_floor: ['Surface au sol', 'Floor area', 'Eneo la sakafu'],
+  hp_dims: ['Largeur × longueur', 'Width × length', 'Upana × urefu'],
+  hp_density: ['Oiseaux par m²', 'Birds per m²', 'Kuku kwa m²'],
+  hp_build: ['Construction (quantités)', 'Building (quantities)', 'Ujenzi (kiasi)'],
+  hp_wall: ['Mur bas 50–60 cm, tout autour', 'Low wall 50–60 cm, all round', 'Ukuta mfupi cm 50–60, kuzunguka'],
+  hp_mesh: ['Grillage fin (au-dessus du mur, tout autour)', 'Fine mesh (above the wall, all round)', 'Wavu wa matundu madogo (juu ya ukuta, kuzunguka)'],
+  hp_roof: ['Toit avec 1 m de débord (à plat, sans la pente)', 'Roof with 1 m overhang (flat, slope not counted)', 'Paa lenye kuzidi m 1 (bapa, bila mteremko)'],
+  hp_curtain: ['Rideaux (les 2 longs côtés)', 'Curtains (both long sides)', 'Mapazia (pande zote ndefu)'],
+  hp_litter: ['Litière 5–10 cm', 'Litter 5–10 cm', 'Matandiko cm 5–10'],
+  hp_inside: ['À l’intérieur', 'Inside', 'Ndani'],
+  hp_nests: ['Nids (30 × 30 × 35 cm, coin sombre)', 'Nests (30 × 30 × 35 cm, dark corner)', 'Viota (cm 30 × 30 × 35, pembe ya giza)'],
+  hp_perch: ['Perchoirs (15–20 cm par poule)', 'Perches (15–20 cm per hen)', 'Vitulio (cm 15–20 kwa kuku)'],
+  hp_feeders: ['Mangeoires rondes suspendues', 'Hanging round feeders', 'Vyombo vya chakula vya duara vinavyoning’inia'],
+  hp_drinkers: ['Abreuvoirs 4–8 L', 'Drinkers 4–8 L', 'Vyombo vya maji L 4–8'],
+  hp_tube: ['Mangeoires tube (38 cm)', 'Tube feeders (38 cm)', 'Vyombo vya chakula vya bomba (cm 38)'],
+  hp_pans: ['ou assiettes', 'or pans', 'au sahani'],
+  hp_bell: ['Abreuvoirs cloche (démarrage)', 'Bell drinkers (brooding)', 'Vyombo vya maji vya kengele (mwanzo)'],
+  hp_mini: ['ou mini-abreuvoirs', 'or mini drinkers', 'au vyombo vidogo vya maji'],
+  hp_nipples: ['ou tétines', 'or nipples', 'au chuchu'],
+  hp_brood: ['Aire de démarrage le jour 1 (40 poussins/m²)', 'Brooding area on day 1 (40 chicks/m²)', 'Eneo la kulelea siku ya 1 (vifaranga 40/m²)'],
+  hp_guard: ['Garde (carton/tôle) autour', 'Chick guard (card/sheet) around it', 'Kizuizi (kadibodi/bati) kuzunguka'],
+  hp_always: ['Toujours : 1 pédiluve, 1 thermomètre, 1 balance, seaux, un magasin fermé pour l’aliment.', 'Always: 1 footbath, 1 thermometer, 1 scale, buckets, a closed feed store.', 'Kila mara: dawa ya miguu 1, kipimajoto 1, mizani 1, ndoo, stoo iliyofungwa ya chakula.'],
+  hp_long: ['Très long poulailler : pensez à 2 bâtiments séparés (un pour chaque lot, tout plein – tout vide).', 'A very long house: think of 2 separate buildings (one per flock, all in – all out).', 'Banda refu sana: fikiria majengo 2 tofauti (moja kwa kila kundi, wote ndani – wote nje).'],
+  hp_hot: ['Zone chaude : moins d’oiseaux par m².', 'Hot zone: fewer birds per m².', 'Eneo la joto: kuku wachache kwa m².'],
+  hp_note: ['Mesures calculées avec les repères du cours (guides de vulgarisation, guide Ross), arrondies vers le haut. Montrez ce plan à votre maçon et adaptez-le au terrain.', 'Sizes worked out from the course guidelines (extension guides, Ross guide), rounded up. Show this plan to your builder and adapt it to the land.', 'Vipimo vimehesabiwa kwa miongozo ya somo (miongozo ya ugani, mwongozo wa Ross), vimezungushwa juu. Mwonyeshe fundi wako mpango huu na uurekebishe kwa shamba.'],
+  hp_add_steps: ['Ajouter les étapes de construction au projet', 'Add the building steps to the project', 'Ongeza hatua za ujenzi kwenye mradi'],
+  hp_new_project: ['Créer le projet « Construire le poulailler »', 'Create the project “Build the house”', 'Tengeneza mradi “Kujenga banda”'],
+  hp_proj_name: ['Construire le poulailler ({n} {k})', 'Build the house ({n} {k})', 'Kujenga banda ({k} {n})'],
+  hp_steps_added: ['Étapes ajoutées ✓', 'Steps added ✓', 'Hatua zimeongezwa ✓'],
+  hp_see: ['Voir le plan du poulailler pour {n} oiseaux', 'See the house plan for {n} birds', 'Ona mpango wa banda kwa kuku {n}'],
+  proj_birds: ['Nombre d’oiseaux (si le projet concerne un poulailler ou un lot)', 'Number of birds (if the project is about a house or a flock)', 'Idadi ya kuku (ikiwa mradi unahusu banda au kundi)'],
+  proj_kind: ['Pour', 'For', 'Kwa']
+});
+function hm(v) { return C.num(v, Math.round(v) === v ? 0 : 1).replace('.', I18N.lang === 'en' ? '.' : ','); }
+function up(v, step) { step = step || 0.5; return Math.ceil(v / step - 1e-9) * step; }
+
+/* where the number of birds comes from: an open project with a number → the planner → live birds → an example */
+C.houseSource = function (side) {
+  var pr = DB.all('projects').filter(function (p) { return +p.birds > 0 && (p.kind || 'layer') === side && !(p.steps || []).every(function (s) { return s.done; }); }).slice(-1)[0];
+  if (pr) return { n: +pr.birds, src: t('hp_src_project', { p: pr.name }), project: pr };
+  var plan = side === 'broiler' ? DB.settings.bplan : DB.settings.plan;
+  if (plan && +plan.birds > 0) return { n: +plan.birds, src: t('hp_src_plan') };
+  var alive = DB.all('flocks').filter(function (f) { return f.status !== 'closed' && C.kindOf(f) === side; }).reduce(function (s, f) { return s + C.alive(f); }, 0);
+  if (alive) return { n: alive, src: t('hp_src_flocks') };
+  return { n: side === 'broiler' ? 150 : 300, src: t('hp_src_default') };
+};
+C.houseBirds = function (side) { return C.houseSource(side).n; };
+C.housePlan = function (birds, side) {
+  birds = Math.max(1, Math.round(+birds || 1));
+  var zone = REF.zones.find(function (z) { return z.key === DB.settings.zone; }) || REF.zones[0], hot = zone.climate === 'hot', B = side === 'broiler';
+  var dens = B ? (hot ? 8 : 10) : (hot ? 4 : 4.5), area = birds / dens;
+  var Wd = Math.min(8, Math.max(3, up(Math.sqrt(area / 1.8)))), L = Math.max(Wd, up(area / Wd));
+  var P = { birds: birds, side: side, hot: hot, dens: dens, W: Wd, L: L, area: Wd * L, per: 2 * (Wd + L) };
+  P.roof = (Wd + 2) * (L + 2); P.curtain = 2 * L; P.litter = [P.area * 0.05, P.area * 0.1];
+  if (B) {
+    P.tube = Math.ceil(birds / 70); P.pans = [Math.ceil(birds / 80), Math.ceil(birds / 45)];
+    P.bell = Math.max(1, Math.ceil(birds * 8 / 1000)); P.mini = Math.max(1, Math.ceil(birds * 12 / 1000)); P.nipples = Math.ceil(birds / 12);
+    P.brood = up(birds / 40); P.guard = up(2 * Math.sqrt(Math.PI * P.brood));
+  } else {
+    P.nests = [Math.ceil(birds / 5), Math.ceil(birds / 4)]; P.perch = [up(birds * 0.15), up(birds * 0.2)];
+    P.feeders = [Math.ceil(birds / 30), Math.ceil(birds / 25)]; P.drinkers = [Math.ceil(birds / 30), Math.ceil(birds / 25)];
+  }
+  P.long = L > 25;
+  return P;
+};
+
+/* ---------- the plan screen: #/house or #/house/<projectId> ---------- */
+ST.houseSide = null; ST.houseBirds = null;
+S.house = function (pid) {
+  var pr = pid && pid !== 'plan' && DB.get('projects', pid), side = (pr && pr.kind) || ST.houseSide || C.mode();
+  var plan = side === 'broiler' ? DB.settings.bplan : DB.settings.plan;
+  /* opened from the planner: use the planner's number; from a project: the project's number */
+  var src = pr && +pr.birds ? { n: +pr.birds, src: t('hp_src_project', { p: pr.name }), project: pr }
+    : (pid === 'plan' && plan && +plan.birds > 0 ? { n: +plan.birds, src: t('hp_src_plan') } : C.houseSource(side));
+  var birds = ST.houseBirds || src.n;
+  var h = UI.header('🏠 ' + t('house_plan'), pr ? '#/projects' : (pid === 'plan' ? '#/plan' : '#/more')) + '<p class="muted">' + t('hp_intro') + '</p>';
+  h += '<div class="card">' + (C.farmType() === 'both' && !pr ? '<div class="chips">' + ['layer', 'broiler'].map(function (k) { return '<button class="chip' + (side === k ? ' on' : '') + '" data-act="houseSide" data-v="' + k + '">' + FT_ICONS[k] + ' ' + t('ft_' + k) + '</button>'; }).join('') + '</div>' : '') +
+    '<div class="field"><label>' + t('hp_birds') + '</label><input class="green-in" type="number" inputmode="numeric" min="1" id="house-birds" value="' + birds + '"><div class="hint">' + (ST.houseBirds ? '✏️' : 'ℹ️ ' + esc(t('hp_from', { s: src.src }))) + '</div></div></div>';
+  h += '<div id="house-out">' + houseOut(birds, side, pr) + '</div>';
+  APP.afterRender = function (root) {
+    var inp = root.querySelector('#house-birds');
+    inp.addEventListener('input', function () { var n = Math.round(+inp.value); if (n > 0) { ST.houseBirds = n; root.querySelector('#house-out').innerHTML = houseOut(n, side, pr); } });
+  };
+  return h + UI.lessonLink(side === 'broiler' ? 104 : 4);
+};
+function houseOut(birds, side, pr) {
+  var P = C.housePlan(birds, side), B = side === 'broiler', r = function (l, v) { return '<div class="res"><span>' + l + '</span><b>' + v + '</b></div>'; };
+  var h = '<figure class="anim">' + ANIM.housebuild({ side: side, birds: birds }) + '</figure>';
+  h += '<div class="card"><h3>📐 ' + t('hp_size') + '</h3>' + r(t('hp_dims'), hm(P.W) + ' m × ' + hm(P.L) + ' m') + r(t('hp_floor'), hm(P.area) + ' m²') + r(t('hp_density'), hm(P.birds / P.area)) +
+    (P.hot ? '<p class="hint">☀️ ' + t('hp_hot') + '</p>' : '') + (P.long ? '<div class="note st-orange">' + t('hp_long') + '</div>' : '') + '</div>';
+  h += '<div class="card"><h3>🧱 ' + t('hp_build') + '</h3>' + r(t('hp_wall'), hm(P.per - 1) + ' m') + r(t('hp_mesh'), hm(P.per) + ' m') + r(t('hp_roof'), '≈ ' + hm(P.roof) + ' m²') +
+    r(t('hp_curtain'), hm(P.curtain) + ' m') + r(t('hp_litter'), hm(up(P.litter[0], 0.5)) + '–' + hm(up(P.litter[1], 0.5)) + ' m³') + '</div>';
+  h += '<div class="card"><h3>' + (B ? '🍗 ' : '🥚 ') + t('hp_inside') + '</h3>' + (B ?
+    r(t('hp_brood'), hm(P.brood) + ' m²') + r(t('hp_guard'), '≈ ' + hm(P.guard) + ' m') + r(t('hp_tube'), P.tube) + r(t('hp_pans'), P.pans[0] + '–' + P.pans[1]) + r(t('hp_bell'), P.bell) + r(t('hp_mini'), P.mini) + r(t('hp_nipples'), P.nipples) :
+    r(t('hp_nests'), P.nests[0] + '–' + P.nests[1]) + r(t('hp_perch'), hm(P.perch[0]) + '–' + hm(P.perch[1]) + ' m') + r(t('hp_feeders'), P.feeders[0] + '–' + P.feeders[1]) + r(t('hp_drinkers'), P.drinkers[0] + '–' + P.drinkers[1])) +
+    '<p class="hint">🧰 ' + t('hp_always') + '</p></div><p class="hint">ℹ️ ' + t('hp_note') + '</p>';
+  h += pr ? '<button class="btn green big" data-act="houseSteps" data-id="' + pr.id + '" data-side="' + side + '">＋ ' + t('hp_add_steps') + '</button>'
+    : '<button class="btn green big" data-act="houseProject" data-side="' + side + '" data-n="' + birds + '">🎯 ' + t('hp_new_project') + '</button>';
+  return h;
+}
+function houseStepTexts(side) {
+  var st = houseSection(side).filter(function (b) { return b.k === 'steps'; })[0];
+  return st.items.map(function (it) { return bi(it[1]); });
+}
+ACT.houseSide = function (el) { ST.houseSide = el.getAttribute('data-v'); ST.houseBirds = null; APP.route(); };
+ACT.houseSteps = function (el) {
+  var p = DB.get('projects', el.getAttribute('data-id')), steps = (p.steps || []).slice(), have = steps.map(function (s) { return s.text; });
+  houseStepTexts(el.getAttribute('data-side')).forEach(function (s) { if (have.indexOf(s) < 0) steps.push({ text: s, done: false }); });
+  DB.update('projects', p.id, { steps: steps }); UI.toast(t('hp_steps_added'));
+};
+ACT.houseProject = function (el) {
+  var side = el.getAttribute('data-side'), n = +el.getAttribute('data-n');
+  var p = DB.add('projects', { name: t('hp_proj_name', { n: n, k: t(side === 'broiler' ? 'hp_chickens' : 'hp_hens') }), birds: n, kind: side, amount: 0, cur: C.cur(), rate: +DB.settings.rate, saved: 0, deadline: C.addDays(C.today(), 90),
+    steps: houseStepTexts(side).map(function (s) { return { text: s, done: false }; }) });
+  ST.houseBirds = null; UI.toast(t('saved')); location.hash = '#/house/' + p.id;
+};
+/* a fresh visit to the plan starts again from the project / planner number */
+window.addEventListener('hashchange', function () { if (!/^#\/house/.test(location.hash)) ST.houseBirds = null; });

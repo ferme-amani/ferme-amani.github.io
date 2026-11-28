@@ -279,6 +279,8 @@ FORMS.project = {
   fields: function () {
     return [{ k: 'name', type: 'text', label: t('name'), req: true }, { k: 'amount', type: 'money', label: t('budget') },
       { k: 'saved', type: 'number', curUnit: true, label: t('saved_money'), def: 0 }, { k: 'deadline', type: 'date', label: t('deadline'), def: C.addDays(C.today(), 90) },
+      { k: 'birds', type: 'number', label: t('proj_birds') },
+      { k: 'kind', type: 'chips', label: t('proj_kind'), opts: [{ v: 'layer', l: t('ft_layer'), icon: '🥚' }, { v: 'broiler', l: t('ft_broiler'), icon: '🍗' }], def: C.mode(), show: function () { return C.farmType() === 'both'; } },
       { k: 'stepsText', type: 'textarea', label: t('steps') + ' (1 / ' + ({ fr: 'ligne', en: 'line', sw: 'mstari' }[I18N.lang]) + ')' }];
   },
   values: function (ex) { if (ex) return Object.assign({}, ex, { stepsText: (ex.steps || []).map(function (s) { return s.text; }).join('\n') }); },
@@ -287,7 +289,7 @@ FORMS.project = {
     var steps = (v.stepsText || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean).map(function (s) {
       var o = old.find(function (x) { return x.text === s; }); return { text: s, done: o ? o.done : false };
     });
-    var rec = withMoney({ name: v.name, saved: +v.saved || 0, deadline: v.deadline, steps: steps }, v, ex);
+    var rec = withMoney({ name: v.name, saved: +v.saved || 0, deadline: v.deadline, steps: steps, birds: +v.birds > 0 ? Math.round(+v.birds) : null, kind: v.kind || (ex && ex.kind) || C.mode() }, v, ex);
     return ex ? DB.update('projects', ex.id, rec) : DB.add('projects', rec);
   }
 };

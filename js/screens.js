@@ -376,7 +376,8 @@ S.projects = function () {
       '<small>' + t('deadline') + ': <span class="' + (late ? 'r' : '') + '">' + C.fmtDate(p.deadline, { day: 'numeric', month: 'short', year: 'numeric' }) + '</span></small>' +
       '<div class="bar"><i style="width:' + pct + '%"></i></div><small>' + t('progress') + ': ' + done + '/' + steps.length + '</small>' +
       (p.amount ? '<div class="bar money"><i style="width:' + money + '%"></i></div><small>' + t('saved_money') + ': ' + C.fmt(p.saved || 0, p.cur) + ' / ' + C.fmtRec(p) + '</small>' : '') +
-      '<div class="steps">' + steps.map(function (s, i) { return '<label class="check"><input type="checkbox" data-act="projStep" data-id="' + p.id + '" data-i="' + i + '"' + (s.done ? ' checked' : '') + '><span>' + esc(s.text) + '</span></label>'; }).join('') + '</div></div>';
+      '<div class="steps">' + steps.map(function (s, i) { return '<label class="check"><input type="checkbox" data-act="projStep" data-id="' + p.id + '" data-i="' + i + '"' + (s.done ? ' checked' : '') + '><span>' + esc(s.text) + '</span></label>'; }).join('') + '</div>' +
+      (+p.birds > 0 ? '<a class="btn ghost" href="#/house/' + p.id + '">🏠 ' + t('hp_see', { n: C.num(p.birds) }) + '</a>' : '') + '</div>';
   });
   return h + (C.mode() === 'broiler' ? UI.lessonLink(112) : UI.lessonLink(17));
 };
@@ -464,7 +465,7 @@ S.csvRows = function (which) {
 S.more = function () {
   var items = [['#/feed', '🌽', 'feed'], ['#/health', '💉', 'health'], C.mode() === 'broiler' ? ['#/weights', '⚖️', 'b_weights'] : ['#/eggs', '🥚', 'eggs'], ['#/reports', '📊', 'reports'],
     ['#/contacts', '👥', 'contacts'], ['#/prices', '🏷️', 'prices'], ['#/projects', '🎯', 'projects'], ['#/tasks', '✅', 'tasks'],
-    ['#/plan', '🧮', 'plan'], ['#/help', '🆘', 'quick_help'], ['#/glossary', '📖', 'glossary'], ['#/settings', '⚙️', 'settings']];
+    ['#/plan', '🧮', 'plan'], ['#/house', '🏠', 'house_plan'], ['#/help', '🆘', 'quick_help'], ['#/glossary', '📖', 'glossary'], ['#/settings', '⚙️', 'settings']];
   return UI.header(t('more')) + '<div class="grid-btns">' + items.map(function (i) { return '<a class="gbtn" href="' + i[0] + '"><span>' + i[1] + '</span>' + t(i[2]) + '</a>'; }).join('') + '</div>';
 };
 
@@ -514,7 +515,7 @@ S.plan = function () {
     inp('feedBag', t('plan_feed_price'), null, true) + inp('tray', t('plan_tray_price'), null, true) + inp('house', t('plan_house'), null, true) +
     inp('labour', t('plan_labour'), null, true) + inp('transport', t('plan_transport'), '📍 ' + esc(tr(z.name)) + ' · ≈ ' + (DB.settings.kmMarket || z.km) + ' km', true) + inp('trips', t('plan_trips')) +
     inp('other', t('plan_other'), null, true) + inp('lay', t('plan_lay'), t('plan_lay_note')) + inp('mort', t('plan_mort')) + '</div>';
-  h += '<div class="card" id="plan-out">' + planResult(P, z) + '</div>' + UI.lessonLink(2);
+  h += '<div class="card" id="plan-out">' + planResult(P, z) + '</div><a class="btn ghost big" href="#/house/plan">🏠 ' + t('hp_see', { n: C.num(P.birds) }) + '</a>' + UI.lessonLink(2);
   return h;
 };
 function planResult(P, z) {

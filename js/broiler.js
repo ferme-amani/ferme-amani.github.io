@@ -290,7 +290,7 @@ S.bPlan = function () {
     inp('weight', t('b_plan_weight')) + inp('fcr', t('b_plan_fcr'), t('b_plan_fcr_h')) + inp('mort', t('b_plan_mort'), '≈ 7,6 % : 444 ' + ({ fr: 'éleveurs en Zambie (2025)', en: 'farmers in Zambia (2025)', sw: 'wafugaji Zambia (2025)' }[I18N.lang])) +
     inp('days', t('b_plan_days')) + inp('down', t('b_plan_down')) + inp('heat', t('b_plan_heat'), null, true) + inp('meds', t('b_plan_meds'), null, true) +
     inp('other', t('b_plan_other'), null, true) + inp('labour', t('b_plan_labour'), null, true) + inp('house', t('b_plan_house'), null, true) + '</div>';
-  h += '<div class="card" id="bplan-out">' + bPlanResult(P) + '</div>' + UI.lessonLink(102);
+  h += '<div class="card" id="bplan-out">' + bPlanResult(P) + '</div><a class="btn ghost big" href="#/house/plan">🏠 ' + t('hp_see', { n: C.num(P.birds) }) + '</a>' + UI.lessonLink(102);
   return h;
 };
 function bPlanResult(P) {
