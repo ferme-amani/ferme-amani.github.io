@@ -1,5 +1,5 @@
 /* Offline support: cache the app shell, serve from cache first, update in the background. */
-var CACHE = 'layerfarm-v6';
+var CACHE = 'layerfarm-v11';
 var FILES = ['./', 'index.html', 'manifest.json', 'css/app.css', 'icons/icon-192.png', 'icons/icon-512.png',
   'js/i18n.js', 'js/data.js', 'js/store.js', 'js/calc.js', 'js/ui.js', 'js/forms.js', 'js/screens.js', 'js/app.js',
   'js/lesson.js', 'js/anims.js', 'js/anims2.js', 'js/glossary.js', 'js/lessons-1.js', 'js/lessons-2.js',

@@ -254,20 +254,50 @@ S.money = function () {
 };
 
 /* ================= CONTACTS ================= */
-S.contacts = function () {
+S.contacts = function (tab) {
+  if (tab) { ST.contactsTab = tab; history.replaceState(null, '', '#/contacts'); }
   var h = UI.header(t('contacts'), '#/more', fab('#/form/contact', t('add')));
-  h += UI.tabs([{ k: 'customer', l: '🛒 ' + t('customers') }, { k: 'supplier', l: '🚚 ' + t('suppliers') }], ST.contactsTab, 'contactsTab');
+  h += UI.tabs([{ k: 'customer', l: '🛒 ' + t('customers') }, { k: 'supplier', l: '🚚 ' + t('suppliers') }, { k: 'competitor', l: '🏭 ' + t('competitors') }], ST.contactsTab, 'contactsTab');
   var list = DB.all('contacts').filter(function (c) { return c.type === ST.contactsTab; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+  if (ST.contactsTab === 'competitor') return h + compCompare() + '<div class="card list">' + (list.length ? list.map(function (c) {
+    var meta = [COMP_ICONS[c.kind || 'farm'] + ' ' + t('ck_' + (c.kind || 'farm')), c.place, c.birds ? '≈ ' + C.num(c.birds) + ' 🐔' : ''].filter(Boolean).join(' · ');
+    return row('<b>' + esc(c.name) + '</b>', esc(meta), c.amount ? '<b>' + C.fmt(C.recAmt(c)) + '</b>' : '', '#/contact/' + c.id);
+  }).join('') : '<p class="muted center">' + t('comp_none') + '</p>') + '</div>' +
+    ((REF.compSeeds || []).some(function (s) { return !DB.all('contacts').some(function (c) { return c.seed === s.seed; }); }) ? '<div class="card"><p>🔎 ' + t('comp_seed_intro') + '</p><button class="btn green big" data-act="addCompSeeds">＋ ' + t('comp_seed_btn') + '</button></div>' : '') +
+    '<p class="hint">💡 ' + t('comp_help') + '</p>' + UI.lessonLink(14);
   h += '<div class="card list">' + (list.length ? list.map(function (c) {
     var bal = C.contactBalance(c);
     return row('<b>' + esc(c.name) + '</b>', esc([c.place, c.phone].filter(Boolean).join(' · ')), bal > 0 ? '<b class="' + (c.type === 'customer' ? 'o' : 'r') + '">' + C.fmt(bal) + '</b>' : '', '#/contact/' + c.id);
   }).join('') : UI.empty()) + '</div>';
   return h;
 };
+/* average price per tray: my egg sales in the last 30 days, and competitors' recorded prices */
+function myTrayPrice() {
+  var from = C.addDays(C.today(), -29), amt = 0, trays = 0;
+  DB.all('sales').forEach(function (r) { if (r.item === 'eggs' && C.inRange(r.date, from, C.today())) { amt += C.recAmt(r); trays += r.unit === 'egg' ? (+r.qty || 0) / 30 : (+r.qty || 0); } });
+  return trays ? amt / trays : null;
+}
+function compPrices() { return DB.all('contacts').filter(function (c) { return c.type === 'competitor' && c.amount; }); }
+function compCompare() {
+  var cs = compPrices(); if (!cs.length) return '';
+  var vals = cs.map(function (c) { return C.recAmt(c); }), avg = vals.reduce(function (s, v) { return s + v; }, 0) / vals.length, mine = myTrayPrice();
+  var h = '<div class="card"><h3>⚖️ ' + t('comp_vs') + '</h3><div class="mrow"><span>' + t('my_price') + '<b>' + (mine ? C.fmt(mine) : '—') + '</b></span><span>' + t('comp_avg') + '<b>' + C.fmt(avg) + '</b></span><span>' + t('min') + ' / ' + t('max') + '<b>' + C.fmt(Math.min.apply(null, vals)) + ' – ' + C.fmt(Math.max.apply(null, vals)) + '</b></span></div>';
+  if (mine) h += '<p class="hint">' + (mine < avg * 0.95 ? '🟢 ' + t('comp_cheaper') : (mine > avg * 1.05 ? '🟠 ' + t('comp_dearer') : '✅ ' + t('comp_same'))) + '</p>';
+  return h + '</div>';
+}
 S.contact = function (id) {
   var c = DB.get('contacts', id); if (!c) return UI.empty();
   var bal = C.contactBalance(c), tel = (c.phone || '').replace(/[^\d+]/g, ''), wa = tel.replace(/^\+/, '').replace(/^0/, '243');
   var h = UI.header(c.name, '#/contacts', '<a class="icon-btn" href="#/form/contact/' + c.id + '">✏️</a>');
+  if (c.type === 'competitor') {
+    var old = c.priceDate && C.diff(c.priceDate, C.today()) > 30;
+    return h + '<div class="card"><p>🏭 ' + t('ct_competitor') + ' · ' + COMP_ICONS[c.kind || 'farm'] + ' ' + t('ck_' + (c.kind || 'farm')) + (c.place ? ' · ' + esc(c.place) : '') + '</p>' +
+      (c.birds ? '<p>🐔 ≈ ' + C.num(c.birds) + ' ' + t('comp_birds_short') + '</p>' : '') +
+      (c.amount ? '<p class="big-q">' + C.fmt(C.recAmt(c)) + ' <small class="muted">/ ' + t('u_tray') + '</small></p><p class="hint' + (old ? ' o' : '') + '">' + t('comp_price_seen', { d: C.fmtDate(c.priceDate) }) + (old ? ' · ' + t('comp_price_old') : '') + '</p>' : '') +
+      (c.sellsTo ? '<p>🛒 ' + esc(c.sellsTo) + '</p>' : '') + (c.notes ? '<p class="muted">' + esc(c.notes) + '</p>' : '') +
+      (tel ? '<div class="row2"><a class="btn green" href="tel:' + esc(tel) + '">📞 ' + t('call') + '</a><a class="btn ghost" href="https://wa.me/' + esc(wa) + '">💬 ' + t('whatsapp') + '</a></div>' : '') +
+      '<a class="btn ghost big" href="#/form/contact/' + c.id + '">🏷️ ' + t('comp_update') + '</a></div>' + compCompare();
+  }
   h += '<div class="card"><p>' + (c.type === 'customer' ? '🛒 ' + t('ct_customer') : '🚚 ' + t('ct_supplier')) + (c.place ? ' · ' + esc(c.place) : '') + '</p>' + (c.notes ? '<p class="muted">' + esc(c.notes) + '</p>' : '') +
     (bal > 0 ? '<p class="big-q ' + (c.type === 'customer' ? 'o' : 'r') + '">' + (c.type === 'customer' ? t('owes_you') : t('you_owe')) + ': ' + C.fmt(bal) + '</p>' : '') +
     (tel ? '<div class="row2"><a class="btn green" href="tel:' + esc(tel) + '">📞 ' + t('call') + '</a><a class="btn ghost" href="https://wa.me/' + esc(wa) + '">💬 ' + t('whatsapp') + '</a></div>' : '') + '</div>';
@@ -299,6 +329,7 @@ S.prices = function () {
     }
     h += '<div class="card list">' + recs.slice().reverse().map(function (r) { return row(C.fmtRec(r), C.relDate(r.date) + (r.place ? ' · ' + esc(r.place) : ''), '', '#/form/price/' + r.id); }).join('') + '</div>';
   } else h += UI.empty();
+  if (ST.priceItem === 'egg_tray') h += compCompare() + '<a class="btn ghost big" href="#/contacts/competitor">🏭 ' + t('competitors') + ' →</a>';
   return h + UI.lessonLink(14);
 };
 
@@ -432,16 +463,18 @@ S.plan = function () {
   var cur = C.cur(), k = cur === 'CDF' ? +DB.settings.rate : 1;
   function inp(key, label, hint, money) {
     var v = P[key]; if (money) v = Math.round(v * k * 100) / 100;
-    return '<div class="field"><label>' + label + '</label><input class="green-in" type="number" inputmode="decimal" data-plan="' + key + '"' + (money ? ' data-money="1"' : '') + ' value="' + v + '">' + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>';
+    var box = '<input class="green-in" type="number" inputmode="decimal" data-plan="' + key + '"' + (money ? ' data-money="1"' : '') + ' value="' + v + '">';
+    if (money) box = '<div class="money-in">' + box + '<span class="unit">' + C.sym() + '</span></div>';
+    return '<div class="field"><label>' + label + '</label>' + box + (hint ? '<div class="hint">' + hint + '</div>' : '') + '</div>';
   }
   var h = UI.header(t('plan'), '#/more');
   h += '<div class="note">💡 ' + ({ fr: 'Notre conseil pour une débutante : commencer avec 200 à 300 poulettes prêtes à pondre (16–18 semaines), d’un fournisseur qui donne la carte des vaccins. Les premiers œufs arrivent vite, et on apprend sur un petit nombre. Ensuite, ajoutez un 2e lot de poussins quand tout va bien.',
     en: 'Our advice for a beginner: start with 200 to 300 point-of-lay pullets (16–18 weeks) from a supplier who gives the vaccination card. Eggs come quickly and you learn on a small number. Then add a 2nd batch of chicks when everything is going well.',
     sw: 'Ushauri wetu kwa anayeanza: anza na vijike 200 hadi 300 tayari kutaga (wiki 16–18) kutoka kwa muuzaji anayetoa kadi ya chanjo. Mayai yanakuja haraka na unajifunza kwa idadi ndogo. Kisha ongeza kundi la 2 la vifaranga mambo yakienda vizuri.' }[I18N.lang]) + '</div>';
-  h += '<p class="muted">' + t('plan_intro') + '</p><div class="note st-orange">⚠️ ' + t('plan_est') + '</div>';
+  h += '<p class="muted">' + t('plan_intro') + '</p><div class="note st-orange">⚠️ ' + t('plan_est') + '</div><p class="hint">💵 ' + t('plan_cur', { s: C.sym() === 'FC' ? 'FC (CDF)' : '$ (USD)' }) + ' <a href="#/settings">' + t('settings') + ' →</a></p>';
   h += '<div class="card"><div class="field"><label>' + t('plan_start') + '</label><div class="chips"><button class="chip' + (P.start === 'pol' ? ' on' : '') + '" data-act="planStart" data-v="pol">🐔 ' + t('start_pol') + '</button><button class="chip' + (P.start === 'doc' ? ' on' : '') + '" data-act="planStart" data-v="doc">🐣 ' + t('start_doc') + '</button></div></div>' +
-    '<div class="field"><label>' + t('plan_birds') + '</label><div class="chips">' + [100, 200, 300, 500].map(function (n) { return '<button class="chip' + (+P.birds === n ? ' on' : '') + '" data-act="planBirds" data-v="' + n + '">' + n + '</button>'; }).join('') + '</div></div>' +
-    inp('birds', t('plan_birds')) +
+    '<div class="field"><label>' + t('plan_birds') + '</label><div class="chips">' + [100, 200, 300, 500, 1000].map(function (n) { return '<button class="chip' + (+P.birds === n ? ' on' : '') + '" data-act="planBirds" data-v="' + n + '">' + C.num(n) + '</button>'; }).join('') + '</div>' +
+    '<input class="green-in" type="number" inputmode="numeric" min="1" step="1" data-plan="birds" value="' + P.birds + '" aria-label="' + esc(t('plan_birds')) + '"><div class="hint">✏️ ' + t('plan_birds_any') + '</div></div>' +
     inp(P.start === 'pol' ? 'pricePol' : 'priceDoc', t('plan_bird_price'), null, true) +
     (P.start === 'doc' ? inp('growBag', t('plan_grow_feed_price'), null, true) + inp('heat', t('plan_heat'), z.climate === 'cool' ? '🌡️ ' + tr(z.name) : null, true) : '') +
     inp('feedBag', t('plan_feed_price'), null, true) + inp('tray', t('plan_tray_price'), null, true) + inp('house', t('plan_house'), null, true) +
@@ -477,6 +510,7 @@ function planResult(P, z) {
     '<div class="res big st-' + lvl + '"><span>' + t('plan_month_profit') + '</span><b>' + f(profit) + '</b></div>' +
     '<div class="res st-' + lvl + '"><span>' + t('plan_breakeven') + '</span><b>' + (be ? t('plan_months', { n: be }) : t('plan_never')) + '</b></div>' +
     '<div class="res"><span>' + t('plan_feed_share') + '</span><b>' + C.pct(feedBagsMonth * P.feedBag / monthOut * 100) + '</b></div>' +
+    (P.birds > 500 ? '<div class="note st-orange">⚠️ ' + t('plan_big', { m2: C.num(P.birds / 4.5) }) + '</div>' : '') +
     (hot ? '<p class="hint">🌡️ ' + t('plan_climate') + '</p>' : '') +
     '<p class="hint">ℹ️ ' + ({ fr: 'Calcul simplifié : ≈115 g d’aliment par poule et par jour en ponte, ≈6,5 kg par poussin jusqu’à 18 semaines (guides des races, estimation).', en: 'Simplified: ≈115 g feed per hen per day in lay, ≈6.5 kg per chick to 18 weeks (breed guides, estimate).', sw: 'Hesabu rahisi: ≈g 115 za chakula kwa kuku kwa siku, ≈kg 6.5 kwa kifaranga hadi wiki 18 (makadirio).' }[I18N.lang]) + '</p>';
 }

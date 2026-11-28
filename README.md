@@ -25,7 +25,7 @@ The app is plain HTML, CSS and JavaScript. There is no build step.
 
 ### Updating the app later
 
-Change the files, then raise the version in `sw.js` (`var CACHE = 'layerfarm-v6'` → `v7`) and upload again. The phone picks up the new version the next time the app opens with internet.
+Change the files, then raise the version in `sw.js` (`var CACHE = 'layerfarm-v11'` → `v12`) and upload again. The phone picks up the new version the next time the app opens with internet.
 
 ## Install on the phone
 
@@ -48,4 +48,4 @@ Change the files, then raise the version in `sw.js` (`var CACHE = 'layerfarm-v6'
 
 - Prices are estimates from late 2026 research; replace them with real Bukavu prices in the app.
 - The vaccination schedule and the disease table should be checked by a local vet.
-- The Swahili text is a draft and needs review by a South Kivu speaker; lessons are not yet translated into Swahili (they show French).
+- The Swahili text (menus and all lessons) is a first translation and needs review by a South Kivu speaker.

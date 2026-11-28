@@ -69,6 +69,7 @@ APP.bindPage = function (root, name) {
       var P = Object.assign({}, PLAN_DEF, DB.settings.plan || {}), v = +el.value || 0;
       if (el.getAttribute('data-money') && C.cur() === 'CDF') v = v / (+DB.settings.rate || 1);
       P[el.getAttribute('data-plan')] = v; DB.setSetting('plan', P);
+      if (el.getAttribute('data-plan') === 'birds') UI.$$('[data-act="planBirds"]', root).forEach(function (b) { b.classList.toggle('on', +b.getAttribute('data-v') === v); });
       var z = REF.zones.find(function (x) { return x.key === DB.settings.zone; }) || REF.zones[0];
       root.querySelector('#plan-out').innerHTML = planResult(P, z);
     });
@@ -95,6 +96,13 @@ var ACT = {
   healthTab: function (el) { ST.healthTab = el.getAttribute('data-v'); APP.route(); },
   moneyTab: function (el) { ST.moneyTab = el.getAttribute('data-v'); APP.route(); },
   contactsTab: function (el) { ST.contactsTab = el.getAttribute('data-v'); APP.route(); },
+  addCompSeeds: function () {
+    var have = DB.all('contacts').map(function (c) { return c.seed; });
+    (REF.compSeeds || []).forEach(function (s) {
+      if (have.indexOf(s.seed) < 0) DB.add('contacts', { type: 'competitor', seed: s.seed, kind: s.kind, birds: s.birds || null, place: s.place, name: tr(s.name), notes: tr(s.notes), amount: null });
+    });
+    UI.toast(t('saved')); APP.route();
+  },
   feedTab: function (el) { ST.feedTab = el.getAttribute('data-v'); APP.route(); },
   repPeriod: function (el) { ST.repPeriod = el.getAttribute('data-v'); ST.repOffset = 0; APP.route(); },
   repShift: function (el) { ST.repOffset = Math.min(0, ST.repOffset + +el.getAttribute('data-v')); APP.route(); },

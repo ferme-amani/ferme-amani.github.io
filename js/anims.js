@@ -20,23 +20,23 @@ ANIM.money = function () {
   }).join('');
   var node = function (x, y, emo, lab) { return '<g><circle cx="' + x + '" cy="' + y + '" r="27" fill="#fff" stroke="#1f8a4c" stroke-width="3"/><text x="' + x + '" y="' + (y + 9) + '" text-anchor="middle" font-size="26">' + emo + '</text>' + txt(x, y + (y < 100 ? -34 : 46), lab) + '</g>'; };
   return wrap('<svg viewBox="0 0 320 210" class="asvg"><path d="' + path + '" fill="none" stroke="#cfe8d8" stroke-width="6"/>' + dots +
-    node(48, 48, '🌽', ['1. Aliment', '1. Feed']) + node(272, 48, '🐔', ['2. Poule', '2. Hen']) +
-    node(272, 152, '🥚', ['3. Œufs', '3. Eggs']) + node(48, 152, '💵', ['4. Argent', '4. Money']) +
-    txt(160, 105, ['On rachète de l’aliment', 'We buy feed again'], { cls: 'sm' }) + txt(160, 120, ['avec l’argent des œufs', 'with the egg money'], { cls: 'sm' }) + '</svg>');
+    node(48, 48, '🌽', ['1. Aliment', '1. Feed', '1. Chakula']) + node(272, 48, '🐔', ['2. Poule', '2. Hen', '2. Kuku']) +
+    node(272, 152, '🥚', ['3. Œufs', '3. Eggs', '3. Mayai']) + node(48, 152, '💵', ['4. Argent', '4. Money', '4. Pesa']) +
+    txt(160, 105, ['On rachète de l’aliment', 'We buy feed again', 'Tunanunua chakula tena'], { cls: 'sm' }) + txt(160, 120, ['avec l’argent des œufs', 'with the egg money', 'kwa pesa ya mayai'], { cls: 'sm' }) + '</svg>');
 };
 
 /* 2. Break-even: money goes down at the start, comes back up with eggs */
 ANIM.breakeven = function () {
   var d = 'M30,70 L60,150 L95,165 L130,150 L300,25';
   return wrap('<svg viewBox="0 0 320 200" class="asvg">' +
-    '<line x1="30" y1="70" x2="305" y2="70" stroke="#888" stroke-dasharray="4 3"/>' + txt(306, 66, ['0', '0'], { a: 'end', cls: 'sm' }) +
+    '<line x1="30" y1="70" x2="305" y2="70" stroke="#888" stroke-dasharray="4 3"/>' + txt(306, 66, ['0', '0', '0'], { a: 'end', cls: 'sm' }) +
     '<rect x="30" y="70" width="275" height="110" fill="#fde4e4" opacity=".6"/><rect x="30" y="10" width="275" height="60" fill="#e3f4e9" opacity=".7"/>' +
-    txt(300, 175, ['Argent perdu', 'Money lost'], { a: 'end', cls: 'sm r' }) + txt(300, 22, ['Bénéfice', 'Profit'], { a: 'end', cls: 'sm g' }) +
+    txt(300, 175, ['Argent perdu', 'Money lost', 'Pesa iliyopotea'], { a: 'end', cls: 'sm r' }) + txt(300, 22, ['Bénéfice', 'Profit', 'Faida'], { a: 'end', cls: 'sm g' }) +
     '<path d="' + d + '" fill="none" stroke="#1f8a4c" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="420" stroke-dashoffset="420">' +
     '<animate attributeName="stroke-dashoffset" from="420" to="0" dur="4s" fill="freeze" repeatCount="indefinite"/></path>' +
     '<circle cx="190" cy="70" r="7" fill="#f2b230" opacity="0"><animate attributeName="opacity" values="0;0;1;1" keyTimes="0;.6;.65;1" dur="4s" repeatCount="indefinite"/></circle>' +
-    txt(190, 92, ['Point mort', 'Break-even'], { cls: 'b' }) +
-    txt(70, 190, ['Achat oiseaux, poulailler', 'Birds, house'], { cls: 'sm' }) + txt(240, 190, ['Vente des œufs →', 'Selling eggs →'], { cls: 'sm' }) + '</svg>');
+    txt(190, 92, ['Point mort', 'Break-even', 'Mtaji umerudi'], { cls: 'b' }) +
+    txt(70, 190, ['Achat oiseaux, poulailler', 'Birds, house', 'Kuku, banda'], { cls: 'sm' }) + txt(240, 190, ['Vente des œufs →', 'Selling eggs →', 'Kuuza mayai →'], { cls: 'sm' }) + '</svg>');
 };
 
 /* 3. Day-old chicks vs point-of-lay pullets: when do eggs start? */
@@ -47,11 +47,11 @@ ANIM.timeline = function () {
       '<rect x="' + X(grey) + '" y="' + y + '" height="24" rx="5" fill="#f2b230" width="0"><animate attributeName="width" from="0" to="' + (X(30) - X(grey)) + '" begin="2.5s" dur="1.5s" fill="freeze"/></rect>' +
       txt(X(from), y - 6, lab, { a: 'start', cls: 'b' });
   };
-  var ticks = [0, 6, 12, 18, 24, 30].map(function (w) { return '<line x1="' + X(w) + '" x2="' + X(w) + '" y1="150" y2="156" stroke="#888"/>' + txt(X(w), 168, [String(w), String(w)], { cls: 'sm' }); }).join('');
-  return wrap('<svg viewBox="0 0 320 185" class="asvg">' + bar(30, 0, 19, ['🐣 Poussins d’un jour', '🐣 Day-old chicks']) + bar(95, 17, 19, ['🐔 Poulettes prêtes à pondre', '🐔 Point-of-lay pullets']) +
-    '<text x="' + X(8) + '" y="47" class="at sm">' + esc(bi(['on paie, pas d’œufs', 'paying, no eggs'])) + '</text>' +
+  var ticks = [0, 6, 12, 18, 24, 30].map(function (w) { return '<line x1="' + X(w) + '" x2="' + X(w) + '" y1="150" y2="156" stroke="#888"/>' + txt(X(w), 168, [String(w), String(w), String(w)], { cls: 'sm' }); }).join('');
+  return wrap('<svg viewBox="0 0 320 185" class="asvg">' + bar(30, 0, 19, ['🐣 Poussins d’un jour', '🐣 Day-old chicks', '🐣 Vifaranga wa siku moja']) + bar(95, 17, 19, ['🐔 Poulettes prêtes', '🐔 Point-of-lay pullets', '🐔 Vijike tayari kutaga']) +
+    '<text x="' + X(8) + '" y="47" class="at sm">' + esc(bi(['on paie, pas d’œufs', 'paying, no eggs', 'unalipa, hakuna mayai'])) + '</text>' +
     '<text x="' + X(24) + '" y="112" class="at sm">🥚🥚🥚</text><text x="' + X(24) + '" y="47" class="at sm">🥚🥚🥚</text>' +
-    '<line x1="20" x2="305" y1="150" y2="150" stroke="#888"/>' + ticks + txt(300, 182, ['semaines d’âge', 'weeks of age'], { a: 'end', cls: 'sm' }) + '</svg>');
+    '<line x1="20" x2="305" y1="150" y2="150" stroke="#888"/>' + ticks + txt(300, 182, ['semaines d’âge', 'weeks of age', 'wiki za umri'], { a: 'end', cls: 'sm' }) + '</svg>');
 };
 
 /* 4. House cross-section with moving air; variant cool (highlands) / hot (Ruzizi plain) */
@@ -72,18 +72,18 @@ ANIM.house = function (o) {
     (hot ? '<rect x="150" y="' + (roofY - 14) + '" width="20" height="8" fill="#6b746f"/>' : '') +
     // posts, low walls, mesh
     '<rect x="50" y="' + wallTop + '" width="6" height="' + (180 - wallTop) + '" fill="#8a6a45"/><rect x="264" y="' + wallTop + '" width="6" height="' + (180 - wallTop) + '" fill="#8a6a45"/>' +
-    '<rect x="50" y="150" width="220" height="30" fill="#c9774a" opacity=".85"/>' + txt(160, 170, ['mur bas en briques', 'low brick wall'], { cls: 'sm w' }) +
+    '<rect x="50" y="150" width="220" height="30" fill="#c9774a" opacity=".85"/>' + txt(160, 170, ['mur bas en briques', 'low brick wall', 'ukuta mfupi wa matofali'], { cls: 'sm w' }) +
     '<rect x="50" y="' + wallTop + '" width="6" height="55" fill="url(#mesh)"/>' +
     '<defs><pattern id="mesh" width="6" height="6" patternUnits="userSpaceOnUse"><path d="M0,0 L6,6 M6,0 L0,6" stroke="#999" stroke-width=".6"/></pattern></defs>' +
     '<rect x="44" y="' + wallTop + '" width="6" height="55" fill="url(#mesh)"/><rect x="270" y="' + wallTop + '" width="6" height="55" fill="url(#mesh)"/>' +
-    (!hot ? '<rect x="38" y="' + wallTop + '" width="6" height="34" fill="#b9935e"><animate attributeName="height" values="10;34;34;10" dur="6s" repeatCount="indefinite"/></rect>' + txt(36, wallTop - 6, ['rideau', 'curtain'], { a: 'start', cls: 'sm' }) : '') +
+    (!hot ? '<rect x="38" y="' + wallTop + '" width="6" height="34" fill="#b9935e"><animate attributeName="height" values="10;34;34;10" dur="6s" repeatCount="indefinite"/></rect>' + txt(36, wallTop - 6, ['rideau', 'curtain', 'pazia'], { a: 'start', cls: 'sm' }) : '') +
     // litter + hens
-    '<rect x="56" y="140" width="208" height="10" fill="#e6cf95"/>' + txt(160, 196, ['litière 5–10 cm', 'litter 5–10 cm'], { cls: 'sm' }) +
+    '<rect x="56" y="140" width="208" height="10" fill="#e6cf95"/>' + txt(160, 196, ['litière 5–10 cm', 'litter 5–10 cm', 'matandiko 5–10 cm'], { cls: 'sm' }) +
     hen(100, 128, .9) + hen(160, 126, .9, true) + hen(215, 128, .9) +
     air + up +
-    txt(160, 14, hot ? ['Plaine chaude : toit haut, ouvert, ombre', 'Hot plain: high roof, open, shade'] : ['Hauts plateaux : abrité du vent la nuit', 'Highlands: sheltered from wind at night'], { cls: 'b' }) + '</svg>';
+    txt(160, 14, hot ? ['Plaine chaude : toit haut, ouvert, ombre', 'Hot plain: high roof, open, shade', 'Bonde la joto: paa juu, wazi, kivuli'] : ['Hauts plateaux : abrité du vent la nuit', 'Highlands: sheltered from wind at night', 'Milimani: kinga ya upepo usiku'], { cls: 'b' }) + '</svg>';
   var btn = function (k, l) { return '<button class="chip' + (v === k ? ' on' : '') + '" data-act="animVariant" data-k="house" data-v="' + k + '">' + esc(bi(l)) + '</button>'; };
-  return wrap(svg, '<div class="chips anim-tabs">' + btn('cool', ['⛰️ Bukavu / Kabare', '⛰️ Bukavu / Kabare']) + btn('hot', ['☀️ Uvira / Ruzizi', '☀️ Uvira / Ruzizi']) + '</div>');
+  return wrap(svg, '<div class="chips anim-tabs">' + btn('cool', ['⛰️ Bukavu / Kabare', '⛰️ Bukavu / Kabare', '⛰️ Bukavu / Kabare']) + btn('hot', ['☀️ Uvira / Ruzizi', '☀️ Uvira / Ruzizi', '☀️ Uvira / Ruzizi']) + '</div>');
 };
 
 /* 5. Reading chick behaviour under the heater (top view of the brooder ring) */
@@ -105,8 +105,8 @@ ANIM.brooder = function () {
     return s + txt(cx, cy + 70, lab, { cls: 'b' });
   }
   return wrap('<svg viewBox="0 0 320 300" class="asvg">' +
-    panel(80, 65, 'cold', ['❄️ Trop froid : serrés', '❄️ Too cold: huddled']) + panel(240, 65, 'hot', ['🔥 Trop chaud : au bord', '🔥 Too hot: at the edge']) +
-    panel(80, 210, 'draft', ['💨 Courant d’air : d’un côté', '💨 Draught: on one side']) + panel(240, 210, 'good', ['✅ Parfait : bien répartis', '✅ Just right: spread out']) + '</svg>');
+    panel(80, 65, 'cold', ['❄️ Trop froid : serrés', '❄️ Too cold: huddled', '❄️ Baridi sana: wamebanana']) + panel(240, 65, 'hot', ['🔥 Trop chaud : au bord', '🔥 Too hot: at the edge', '🔥 Joto sana: pembeni']) +
+    panel(80, 210, 'draft', ['💨 Courant d’air : d’un côté', '💨 Draught: on one side', '💨 Upepo: upande mmoja']) + panel(240, 210, 'good', ['✅ Parfait : bien répartis', '✅ Just right: spread out', '✅ Sawa: wametawanyika']) + '</svg>');
 };
 
 /* For later modules: laying curve over the cycle */
@@ -114,5 +114,5 @@ ANIM.layingcurve = function () {
   var pts = REF.layerCurve.map(function (p) { return (20 + (p[0] - 17) * 3.9).toFixed(1) + ',' + (170 - p[1] * 1.5).toFixed(1); }).join(' ');
   return wrap('<svg viewBox="0 0 320 200" class="asvg"><line x1="20" y1="170" x2="310" y2="170" stroke="#888"/>' +
     '<polyline points="' + pts + '" fill="none" stroke="#1f8a4c" stroke-width="4" stroke-dasharray="600" stroke-dashoffset="600"><animate attributeName="stroke-dashoffset" from="600" to="0" dur="4s" fill="freeze"/></polyline>' +
-    txt(20, 185, ['17 sem.', '17 wks'], { a: 'start', cls: 'sm' }) + txt(305, 185, ['90 sem.', '90 wks'], { a: 'end', cls: 'sm' }) + txt(95, 20, ['pic ≈ 25–30 sem.', 'peak ≈ 25–30 wks'], { cls: 'sm' }) + '</svg>');
+    txt(20, 185, ['17 sem.', '17 wks', 'wiki 17'], { a: 'start', cls: 'sm' }) + txt(305, 185, ['90 sem.', '90 wks', 'wiki 90'], { a: 'end', cls: 'sm' }) + txt(95, 20, ['pic ≈ 25–30 sem.', 'peak ≈ 25–30 wks', 'kilele ≈ wiki 25–30'], { cls: 'sm' }) + '</svg>');
 };

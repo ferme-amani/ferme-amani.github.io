@@ -62,7 +62,10 @@ UI.form = function (cfg) {
     var inner = '';
     switch (f.type) {
       case 'number':
-        inner = '<input id="' + id + '" data-k="' + f.k + '" type="number" inputmode="decimal" min="' + (f.min != null ? f.min : 0) + '" step="' + (f.step || 'any') + '" value="' + (v == null ? '' : esc(v)) + '">'; break;
+        inner = '<input id="' + id + '" data-k="' + f.k + '" type="number" inputmode="decimal" min="' + (f.min != null ? f.min : 0) + '" step="' + (f.step || 'any') + '" value="' + (v == null ? '' : esc(v)) + '">';
+        /* amount in the same currency as the form's money field: show $ or FC next to it */
+        if (f.curUnit) inner = '<div class="money-in">' + inner + '<span class="unit" data-cur-unit>' + C.sym(vals.cur) + '</span></div>';
+        break;
       case 'date':
         inner = '<input id="' + id + '" data-k="' + f.k + '" type="date" value="' + esc(v || C.today()) + '">'; break;
       case 'textarea':
@@ -105,6 +108,7 @@ UI.form = function (cfg) {
   function refresh(root) {
     var cur = read(root);
     cfg.fields.forEach(function (f) { if (f.show) { var el = root.querySelector('[data-field="' + f.k + '"]'); if (el) el.style.display = f.show(cur) ? '' : 'none'; } });
+    UI.$$('[data-cur-unit]', root).forEach(function (s) { s.textContent = C.sym(cur.cur); });
     if (cfg.live) root.querySelector('#calc-out').innerHTML = cfg.live(cur) || '';
   }
   return {

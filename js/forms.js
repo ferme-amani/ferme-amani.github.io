@@ -102,7 +102,7 @@ FORMS.sale = {
       { k: 'customerId', type: 'contact', ctype: 'customer', allowNew: true, label: t('customer') },
       { k: 'method', type: 'chips', label: t('pay_method'), opts: optsOf(REF.payMethods, 'p_', PAY_ICONS), def: 'cash' },
       { k: 'paid', type: 'toggle', label: t('fully_paid'), def: true },
-      { k: 'paidAmount', type: 'number', label: t('paid_amount'), show: function (v) { return !v.paid; }, def: 0 }];
+      { k: 'paidAmount', type: 'number', curUnit: true, label: t('paid_amount'), show: function (v) { return !v.paid; }, def: 0 }];
   },
   values: function (ex) { if (ex) return Object.assign({}, ex, { unitPrice: +(ex.amount / (ex.qty || 1)).toFixed(2) }); },
   live: function (v) { if (!v.qty || !v.unitPrice) return ''; return '<div class="live big">' + t('total') + ': <b>' + C.fmt(v.qty * v.unitPrice, v.cur) + '</b></div>'; },
@@ -220,18 +220,36 @@ FORMS.flock = {
 FORMS.contact = {
   col: 'contacts', title: function () { return '👤 ' + t('add_contact'); }, back: '#/contacts',
   fields: function () {
-    return [{ k: 'type', type: 'chips', label: t('type'), opts: [{ v: 'customer', l: t('ct_customer'), icon: '🛒' }, { v: 'supplier', l: t('ct_supplier'), icon: '🚚' }], def: 'customer' },
+    var comp = function (v) { return v.type === 'competitor'; };
+    return [{ k: 'type', type: 'chips', label: t('type'), opts: [{ v: 'customer', l: t('ct_customer'), icon: '🛒' }, { v: 'supplier', l: t('ct_supplier'), icon: '🚚' }, { v: 'competitor', l: t('ct_competitor'), icon: '🏭' }], def: 'customer' },
+      { k: 'kind', type: 'chips', label: t('comp_kind'), opts: COMP_KINDS.map(function (k) { return { v: k, l: t('ck_' + k), icon: COMP_ICONS[k] }; }), def: 'farm', show: comp },
       { k: 'name', type: 'text', label: t('name'), req: true }, { k: 'phone', type: 'tel', label: t('phone') },
-      { k: 'place', type: 'text', label: t('place') }, { k: 'notes', type: 'textarea', label: t('notes') }];
+      { k: 'place', type: 'text', label: t('place') },
+      { k: 'birds', type: 'number', label: t('comp_birds'), show: comp },
+      { k: 'amount', type: 'money', label: t('comp_price'), show: comp },
+      { k: 'sellsTo', type: 'text', label: t('comp_sells'), show: comp },
+      { k: 'notes', type: 'textarea', label: t('notes') }];
   },
-  save: function (v, ex) { var rec = { type: v.type, name: v.name.trim(), phone: v.phone, place: v.place, notes: v.notes }; return ex ? DB.update('contacts', ex.id, rec) : DB.add('contacts', rec); }
+  values: function (ex) { return ex ? Object.assign({}, ex) : { type: (typeof ST !== 'undefined' && ST.contactsTab) || 'customer' }; },
+  save: function (v, ex) {
+    var rec = { type: v.type, name: v.name.trim(), phone: v.phone, place: v.place, notes: v.notes };
+    if (v.type === 'competitor') {
+      rec.kind = v.kind || 'farm'; rec.birds = v.birds === '' || v.birds == null ? null : +v.birds; rec.sellsTo = v.sellsTo;
+      if (v.amount !== '' && v.amount != null) {
+        withMoney(rec, v, ex);
+        rec.priceDate = ex && ex.amount === rec.amount && ex.cur === rec.cur && ex.priceDate ? ex.priceDate : C.today();
+      } else { rec.amount = null; rec.priceDate = null; }
+    }
+    return ex ? DB.update('contacts', ex.id, rec) : DB.add('contacts', rec);
+  }
 };
+var COMP_KINDS = ['farm', 'import', 'backyard', 'trader'], COMP_ICONS = { farm: '🏭', import: '🚛', backyard: '🏡', trader: '🏪' };
 
 FORMS.project = {
   col: 'projects', title: function () { return '🎯 ' + t('add_project'); }, back: '#/projects',
   fields: function () {
     return [{ k: 'name', type: 'text', label: t('name'), req: true }, { k: 'amount', type: 'money', label: t('budget') },
-      { k: 'saved', type: 'number', label: t('saved_money'), def: 0 }, { k: 'deadline', type: 'date', label: t('deadline'), def: C.addDays(C.today(), 90) },
+      { k: 'saved', type: 'number', curUnit: true, label: t('saved_money'), def: 0 }, { k: 'deadline', type: 'date', label: t('deadline'), def: C.addDays(C.today(), 90) },
       { k: 'stepsText', type: 'textarea', label: t('steps') + ' (1 / ' + ({ fr: 'ligne', en: 'line', sw: 'mstari' }[I18N.lang]) + ')' }];
   },
   values: function (ex) { if (ex) return Object.assign({}, ex, { stepsText: (ex.steps || []).map(function (s) { return s.text; }).join('\n') }); },

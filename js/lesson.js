@@ -1,5 +1,5 @@
 /* Course engine: renders lessons, quick-help pages and the glossary.
-   Content uses bilingual pairs [fr, en]. Swahili readers see French until lessons are translated.
+   Content uses bilingual pairs [fr, en]. Swahili is an optional third element; without it, Swahili readers see French.
    In text, {{key}} or {{key|shown words}} marks a glossary term (tap to see the meaning). */
 var LESSONS = {}, HELP = {}, GLOSSARY = {};
 
@@ -26,7 +26,7 @@ var LT = {
   correct: ['✓ Bonne réponse', '✓ Correct', '✓ Sahihi'],
   wrong: ['✗ Pas tout à fait', '✗ Not quite', '✗ Si sahihi'],
   next_mod: ['Module suivant', 'Next module', 'Somo linalofuata'],
-  sw_note: ['', '', 'Somo hili bado liko kwa Kifaransa. Tafsiri ya Kiswahili inakuja.'],
+  sw_note: ['', '', 'Hii ni tafsiri ya kwanza ya Kiswahili. Ikiwa sentensi haieleweki, badilisha lugha kwenda Kifaransa (🌍 juu).'],
   first_hour: ['🚨 Dans la première heure', '🚨 In the first hour', '🚨 Ndani ya saa ya kwanza'],
   then: ['Ensuite', 'Then', 'Kisha'],
   call_vet: ['📞 Appelez le vétérinaire si…', '📞 Call the vet if…', '📞 Mwite daktari wa mifugo ikiwa…'],
@@ -117,7 +117,7 @@ function renderGlossary() {
   var h = UI.header('📖 ' + t('glossary'), '#/course') + '<input class="sel-big" id="gl-search" placeholder="🔍 ' + esc(lt('search')) + '">';
   h += '<div class="card list" id="gl-list">' + keys.map(function (k) {
     var g = GLOSSARY[k];
-    return '<div class="row gl" data-s="' + esc((g.t.join(' ') + ' ' + bi(g.d)).toLowerCase()) + '"><div class="row-main"><div><b>' + esc(bi(g.t)) + '</b> <small class="muted">· ' + esc(I18N.lang === 'en' ? g.t[0] : g.t[1]) + '</small></div><small>' + rich(g.d) + '</small></div></div>';
+    return '<div class="row gl" data-s="' + esc((g.t.join(' ') + ' ' + bi(g.d)).toLowerCase()) + '"><div class="row-main"><div><b>' + esc(bi(g.t)) + '</b> <small class="muted">· ' + esc(I18N.lang === 'fr' ? g.t[1] : g.t[0]) + '</small></div><small>' + rich(g.d) + '</small></div></div>';
   }).join('') + '</div>';
   APP.afterRender = function (root) {
     var inp = root.querySelector('#gl-search');
@@ -132,7 +132,7 @@ function renderGlossary() {
 /* actions used by lessons */
 ACT.term = function (el) {
   var g = GLOSSARY[el.getAttribute('data-k')]; if (!g) return;
-  UI.sheet('<h3>📖 ' + esc(bi(g.t)) + ' <small class="muted">· ' + esc(I18N.lang === 'en' ? g.t[0] : g.t[1]) + '</small></h3><p>' + rich(g.d) + '</p><button class="btn green big" data-act="closeSheet">' + t('close') + '</button>');
+  UI.sheet('<h3>📖 ' + esc(bi(g.t)) + ' <small class="muted">· ' + esc(I18N.lang === 'fr' ? g.t[1] : g.t[0]) + '</small></h3><p>' + rich(g.d) + '</p><button class="btn green big" data-act="closeSheet">' + t('close') + '</button>');
 };
 ACT.lessonCheck = function (el) {
   var id = +el.getAttribute('data-id'), i = +el.getAttribute('data-i'), cl = ((progress()[id] || {}).cl || []).slice();

@@ -26,6 +26,7 @@ C.relDate = function (s) {
    Records store {amount, cur, rate}. We convert to the display currency with the rate saved
    on the day of the record (so old totals do not jump when the rate changes). */
 C.cur = function () { return DB.settings.currency; };
+C.sym = function (cur) { return (cur || C.cur()) === 'CDF' ? 'FC' : '$'; };   // the one place that names the units: $ = US dollar, FC = Congolese franc
 C.conv = function (amount, cur, rate, target) {
   amount = +amount || 0; target = target || C.cur(); cur = cur || target;
   if (cur === target) return amount;

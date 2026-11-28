@@ -126,3 +126,23 @@ REF.payMethods = ['cash', 'mpesa', 'airtel', 'orange'];
 REF.saleItems = ['eggs', 'hens', 'manure', 'other'];
 REF.priceItems = ['egg_tray', 'feed_layer', 'feed_chick', 'doc', 'pol', 'spent_hen', 'maize', 'soya'];
 REF.deathCauses = ['unknown', 'disease', 'heat', 'cold', 'predator', 'pecking', 'accident'];
+
+/* Competitor TYPES found in research (Nov 2026). No named layer farm on the Kavumu axis and no
+   Bukavu egg price were found online, so these are starting points without prices: she fills them in. */
+REF.compSeeds = [
+  { seed: 'city', kind: 'farm', birds: 196, place: 'Bukavu : Ibanda, Kadutu, Bagira',
+    name: { fr: 'Petites fermes de Bukavu', en: 'Small Bukavu farms', sw: 'Mashamba madogo ya Bukavu' },
+    notes: { fr: 'Enquête 2026 (60 éleveurs) : environ 196 poules en moyenne, souvent une activité à côté. Seuls 15 % produisent surtout des œufs (beaucoup à Ibanda). Presque tous achètent l’aliment importé. Allez voir leurs prix au marché.',
+      en: '2026 survey (60 farmers): about 196 hens on average, often a side activity. Only 15% mainly produce eggs (many in Ibanda). Almost all buy imported feed. Check their prices at the market.',
+      sw: 'Utafiti wa 2026 (wafugaji 60): wastani wa kuku 196, mara nyingi ni kazi ya pembeni. 15% tu wanazalisha hasa mayai (wengi Ibanda). Karibu wote wananunua chakula cha nje. Angalia bei zao sokoni.' } },
+  { seed: 'import', kind: 'import', place: 'Rusizi → Bukavu',
+    name: { fr: 'Œufs venant du Rwanda', en: 'Eggs from Rwanda', sw: 'Mayai kutoka Rwanda' },
+    notes: { fr: 'Bukavu dépend beaucoup des produits du Rwanda, mais aucune donnée chiffrée sur les œufs n’a été trouvée. La frontière a été fermée plusieurs fois (2025, Ebola en mai 2026) : quand elle ferme, les œufs locaux sont plus demandés. Notez leur prix quand vous les voyez.',
+      en: 'Bukavu relies heavily on goods from Rwanda, but no figures on eggs were found. The border closed several times (2025, Ebola in May 2026): when it closes, local eggs are in more demand. Record their price when you see them.',
+      sw: 'Bukavu inategemea sana bidhaa za Rwanda, lakini hakuna takwimu za mayai zilizopatikana. Mpaka ulifungwa mara kadhaa (2025, Ebola Mei 2026): ukifungwa, mayai ya hapa yanatafutwa zaidi. Andika bei yao ukiyaona.' } },
+  { seed: 'village', kind: 'backyard', place: 'Kavumu, Katana, Kabare',
+    name: { fr: 'Poules de village', en: 'Village hens', sw: 'Kuku wa kienyeji' },
+    notes: { fr: 'Poules locales en liberté : peu d’œufs, vendus à l’unité, souvent plus chers par œuf. Ce ne sont pas les mêmes clients que les plateaux, mais ils comptent dans les villages.',
+      en: 'Free-range local hens: few eggs, sold one by one, often dearer per egg. Not the same customers as trays, but they matter in villages.',
+      sw: 'Kuku wa kienyeji wanaozurura: mayai machache, yanauzwa moja moja, mara nyingi bei ghali kwa yai. Si wateja wale wale wa trei, lakini wana nafasi vijijini.' } }
+];
