@@ -232,30 +232,45 @@ FORMS.flock = {
 };
 
 FORMS.contact = {
-  col: 'contacts', title: function () { return '👤 ' + t('add_contact'); }, back: '#/contacts',
-  fields: function () {
-    var comp = function (v) { return v.type === 'competitor'; };
+  col: 'contacts', title: function (ex) { return ex && ex.type === 'competitor' ? '🏭 ' + ex.name : '👤 ' + t('add_contact'); }, back: '#/contacts',
+  fields: function (ex) {
+    var comp = function (v) { return v.type === 'competitor'; }, side = ex && ex.mode ? ex.mode : C.mode(), bm = side === 'broiler';
+    var kindL = function (k) { return t((bm ? 'b_ck_' : 'ck_') + k); };
     return [{ k: 'type', type: 'chips', label: t('type'), opts: [{ v: 'customer', l: t('ct_customer'), icon: '🛒' }, { v: 'supplier', l: t('ct_supplier'), icon: '🚚' }, { v: 'competitor', l: t('ct_competitor'), icon: '🏭' }], def: 'customer' },
-      { k: 'kind', type: 'chips', label: t('comp_kind'), opts: COMP_KINDS.map(function (k) { return { v: k, l: t('ck_' + k), icon: COMP_ICONS[k] }; }), def: 'farm', show: comp },
+      { k: 'mode', type: 'chips', label: t('comp_for'), opts: [{ v: 'layer', l: t('ft_layer'), icon: '🥚' }, { v: 'broiler', l: t('ft_broiler'), icon: '🍗' }], def: side, show: function (v) { return comp(v) && C.farmType() === 'both'; } },
+      { k: 'kind', type: 'chips', label: t('comp_kind'), opts: COMP_KINDS.map(function (k) { return { v: k, l: kindL(k), icon: COMP_ICONS[k] }; }), def: 'farm', show: comp },
       { k: 'name', type: 'text', label: t('name'), req: true }, { k: 'phone', type: 'tel', label: t('phone') },
       { k: 'place', type: 'text', label: t('place') },
-      { k: 'birds', type: 'number', label: t(C.mode() === 'broiler' ? 'b_comp_birds' : 'comp_birds'), show: comp },
-      { k: 'amount', type: 'money', label: t(C.mode() === 'broiler' ? 'b_comp_price' : 'comp_price'), show: comp },
+      { k: 'products', type: 'text', label: t('comp_products'), show: comp },
+      { k: 'birds', type: 'number', label: t(bm ? 'b_comp_birds' : 'comp_birds'), show: comp },
+      { k: 'priceUnit', type: 'chips', label: t('comp_unit'), opts: (bm ? ['bird', 'kg'] : ['tray']).map(function (u) { return { v: u, l: t('u_per_' + u) }; }), def: bm ? 'bird' : 'tray', show: function (v) { return comp(v) && bm; } },
+      { k: 'amount', type: 'money', label: t('price'), show: comp },
+      { k: 'priceDate', type: 'date', label: t('comp_price_date'), show: comp },
       { k: 'sellsTo', type: 'text', label: t('comp_sells'), show: comp },
+      { k: 'strong', type: 'textarea', label: t('comp_strong'), show: comp },
+      { k: 'weak', type: 'textarea', label: t('comp_weak'), show: comp },
       { k: 'notes', type: 'textarea', label: t('notes') }];
   },
-  values: function (ex) { return ex ? Object.assign({}, ex) : { type: (typeof ST !== 'undefined' && ST.contactsTab) || 'customer' }; },
+  values: function (ex) { return ex ? Object.assign({}, ex, { mode: ex.mode || 'layer' }) : { type: (typeof ST !== 'undefined' && ST.contactsTab) || 'customer', mode: C.mode() }; },
   save: function (v, ex) {
     var rec = { type: v.type, name: v.name.trim(), phone: v.phone, place: v.place, notes: v.notes };
     if (v.type === 'competitor') {
-      rec.mode = ex && ex.mode ? ex.mode : C.mode(); rec.kind = v.kind || 'farm'; rec.birds = v.birds === '' || v.birds == null ? null : +v.birds; rec.sellsTo = v.sellsTo;
+      rec.mode = v.mode || (ex && ex.mode) || C.mode(); rec.kind = v.kind || 'farm'; rec.birds = v.birds === '' || v.birds == null ? null : +v.birds;
+      rec.sellsTo = v.sellsTo; rec.products = v.products; rec.strong = v.strong; rec.weak = v.weak;
+      rec.priceUnit = rec.mode === 'broiler' ? (v.priceUnit === 'kg' ? 'kg' : 'bird') : 'tray';
+      var hist = ex && ex.priceHistory ? ex.priceHistory.slice() : [];
       if (v.amount !== '' && v.amount != null) {
         withMoney(rec, v, ex);
-        rec.priceDate = ex && ex.amount === rec.amount && ex.cur === rec.cur && ex.priceDate ? ex.priceDate : C.today();
+        var same = ex && ex.amount === rec.amount && ex.cur === rec.cur && (ex.priceUnit || rec.priceUnit) === rec.priceUnit;
+        rec.priceDate = v.priceDate || (same && ex.priceDate ? ex.priceDate : C.today());
+        /* a new price: the old one goes into the history (nothing is lost) */
+        if (ex && ex.amount && !same) hist.push({ date: ex.priceDate || C.today(), amount: ex.amount, cur: ex.cur, rate: ex.rate, unit: ex.priceUnit || (ex.mode === 'broiler' ? 'bird' : 'tray') });
       } else { rec.amount = null; rec.priceDate = null; }
+      rec.priceHistory = hist;
     }
     return ex ? DB.update('contacts', ex.id, rec) : DB.add('contacts', rec);
-  }
+  },
+  afterNew: function (c) { if (c.type === 'competitor') { location.hash = '#/contact/' + c.id; return true; } }
 };
 var COMP_KINDS = ['farm', 'import', 'backyard', 'trader'], COMP_ICONS = { farm: '🏭', import: '🚛', backyard: '🏡', trader: '🏪' };
 

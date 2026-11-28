@@ -265,10 +265,10 @@ S.contacts = function (tab) {
   h += UI.tabs([{ k: 'customer', l: '🛒 ' + t('customers') }, { k: 'supplier', l: '🚚 ' + t('suppliers') }, { k: 'competitor', l: '🏭 ' + t('competitors') }], ST.contactsTab, 'contactsTab');
   var list = DB.all('contacts').filter(function (c) { return c.type === ST.contactsTab && (c.type !== 'competitor' || (c.mode || 'layer') === C.mode()); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
   if (ST.contactsTab === 'competitor') return h + compCompare() + '<div class="card list">' + (list.length ? list.map(function (c) {
-    var meta = [COMP_ICONS[c.kind || 'farm'] + ' ' + t('ck_' + (c.kind || 'farm')), c.place, c.birds ? '≈ ' + C.num(c.birds) + ' 🐔' : ''].filter(Boolean).join(' · ');
-    return row('<b>' + esc(c.name) + '</b>', esc(meta), c.amount ? '<b>' + C.fmt(C.recAmt(c)) + '</b>' : '', '#/contact/' + c.id);
-  }).join('') : '<p class="muted center">' + t('comp_none') + '</p>') + '</div>' +
-    (C.mode() !== 'broiler' && (REF.compSeeds || []).some(function (s) { return !DB.all('contacts').some(function (c) { return c.seed === s.seed; }); }) ? '<div class="card"><p>🔎 ' + t('comp_seed_intro') + '</p><button class="btn green big" data-act="addCompSeeds">＋ ' + t('comp_seed_btn') + '</button></div>' : '') +
+    var meta = [COMP_ICONS[c.kind || 'farm'] + ' ' + compKind(c), c.place, c.birds ? '≈ ' + C.num(c.birds) + ' 🐔' : ''].filter(Boolean).join(' · ');
+    return row('<b>' + esc(c.name) + '</b>', esc(meta), c.amount ? '<b>' + C.fmt(C.recAmt(c)) + '</b><small> / ' + t('u_per_' + compUnit(c)) + '</small>' : '', '#/contact/' + c.id);
+  }).join('') : '<p class="muted center">' + t(C.mode() === 'broiler' ? 'comp_none_b' : 'comp_none') + '</p>') + '</div>' +
+    (compSeeds().some(function (s) { return !DB.all('contacts').some(function (c) { return c.seed === s.seed; }); }) ? '<div class="card"><p>🔎 ' + t(C.mode() === 'broiler' ? 'b_comp_seed_intro' : 'comp_seed_intro') + '</p><button class="btn green big" data-act="addCompSeeds">＋ ' + t(C.mode() === 'broiler' ? 'b_comp_seed_btn' : 'comp_seed_btn') + '</button></div>' : '') +
     '<p class="hint">💡 ' + t(C.mode() === 'broiler' ? 'b_comp_help' : 'comp_help') + '</p>' + (C.mode() === 'broiler' ? UI.lessonLink(110) : UI.lessonLink(14));
   h += '<div class="card list">' + (list.length ? list.map(function (c) {
     var bal = C.contactBalance(c);
@@ -283,12 +283,30 @@ function myTrayPrice() {
   DB.all('sales').forEach(function (r) { if (r.item === 'eggs' && C.inRange(r.date, from, C.today())) { amt += C.recAmt(r); trays += r.unit === 'egg' ? (+r.qty || 0) / 30 : (+r.qty || 0); } });
   return trays ? amt / trays : null;
 }
+/* competitors: one side (layers or meat), each price in its own unit (tray, chicken or kg) */
+function compSeeds() { return (C.mode() === 'broiler' ? REF.bCompSeeds : REF.compSeeds) || []; }
+function compUnit(c) { return c.priceUnit || ((c.mode || 'layer') === 'broiler' ? 'bird' : 'tray'); }
+function compKind(c) { return t(((c.mode || 'layer') === 'broiler' ? 'b_ck_' : 'ck_') + (c.kind || 'farm')); }
+function myPrice(unit) {
+  if (unit === 'tray') return C.mode() === 'broiler' ? null : myTrayPrice();
+  var from = C.addDays(C.today(), -29), amt = 0, n = 0;
+  DB.all('sales').forEach(function (r) {
+    if (r.item !== 'broilers' || r.date < from) return;
+    if (unit === 'kg' && r.unit === 'kg') { amt += C.recAmt(r); n += +r.qty || 0; }
+    if (unit === 'bird' && r.unit !== 'kg') { amt += C.recAmt(r); n += +r.qty || 0; }
+  });
+  return n ? amt / n : null;
+}
 function compPrices() { return DB.all('contacts').filter(function (c) { return c.type === 'competitor' && c.amount && (c.mode || 'layer') === C.mode(); }); }
 function compCompare() {
   var cs = compPrices(); if (!cs.length) return '';
-  var vals = cs.map(function (c) { return C.recAmt(c); }), avg = vals.reduce(function (s, v) { return s + v; }, 0) / vals.length, mine = myTrayPrice();
-  var h = '<div class="card"><h3>⚖️ ' + t('comp_vs') + '</h3><div class="mrow"><span>' + t('my_price') + '<b>' + (mine ? C.fmt(mine) : '—') + '</b></span><span>' + t('comp_avg') + '<b>' + C.fmt(avg) + '</b></span><span>' + t('min') + ' / ' + t('max') + '<b>' + C.fmt(Math.min.apply(null, vals)) + ' – ' + C.fmt(Math.max.apply(null, vals)) + '</b></span></div>';
-  if (mine) h += '<p class="hint">' + (mine < avg * 0.95 ? '🟢 ' + t('comp_cheaper') : (mine > avg * 1.05 ? '🟠 ' + t('comp_dearer') : '✅ ' + t('comp_same'))) + '</p>';
+  var h = '<div class="card"><h3>⚖️ ' + t('comp_vs') + '</h3>';
+  ['tray', 'bird', 'kg'].forEach(function (unit) {
+    var list = cs.filter(function (c) { return compUnit(c) === unit; }); if (!list.length) return;
+    var vals = list.map(function (c) { return C.recAmt(c); }), avg = vals.reduce(function (a, v) { return a + v; }, 0) / vals.length, mine = myPrice(unit);
+    h += '<p class="muted">/ ' + t('u_per_' + unit) + '</p><div class="mrow"><span>' + t('my_price') + '<b>' + (mine ? C.fmt(mine) : '—') + '</b></span><span>' + t('comp_avg') + '<b>' + C.fmt(avg) + '</b></span><span>' + t('min') + ' / ' + t('max') + '<b>' + C.fmt(Math.min.apply(null, vals)) + ' – ' + C.fmt(Math.max.apply(null, vals)) + '</b></span></div>';
+    if (mine) h += '<p class="hint">' + (mine < avg * 0.95 ? '🟢 ' + t('comp_cheaper') : (mine > avg * 1.05 ? '🟠 ' + t('comp_dearer') : '✅ ' + t('comp_same'))) + '</p>';
+  });
   return h + '</div>';
 }
 S.contact = function (id) {
@@ -297,12 +315,18 @@ S.contact = function (id) {
   var h = UI.header(c.name, '#/contacts', '<a class="icon-btn" href="#/form/contact/' + c.id + '">✏️</a>');
   if (c.type === 'competitor') {
     var old = c.priceDate && C.diff(c.priceDate, C.today()) > 30;
-    return h + '<div class="card"><p>🏭 ' + t('ct_competitor') + ' · ' + COMP_ICONS[c.kind || 'farm'] + ' ' + t('ck_' + (c.kind || 'farm')) + (c.place ? ' · ' + esc(c.place) : '') + '</p>' +
-      (c.birds ? '<p>🐔 ≈ ' + C.num(c.birds) + ' ' + t('comp_birds_short') + '</p>' : '') +
-      (c.amount ? '<p class="big-q">' + C.fmt(C.recAmt(c)) + ' <small class="muted">/ ' + t(c.mode === 'broiler' ? 'u_bird' : 'u_tray') + '</small></p><p class="hint' + (old ? ' o' : '') + '">' + t('comp_price_seen', { d: C.fmtDate(c.priceDate) }) + (old ? ' · ' + t('comp_price_old') : '') + '</p>' : '') +
-      (c.sellsTo ? '<p>🛒 ' + esc(c.sellsTo) + '</p>' : '') + (c.notes ? '<p class="muted">' + esc(c.notes) + '</p>' : '') +
+    var hist = (c.priceHistory || []).slice().reverse();
+    return h + '<div class="card"><p>🏭 ' + t('ct_competitor') + ' · ' + COMP_ICONS[c.kind || 'farm'] + ' ' + compKind(c) + (c.place ? ' · ' + esc(c.place) : '') + '</p>' +
+      (c.birds ? '<p>🐔 ≈ ' + C.num(c.birds) + ' ' + t((c.mode || 'layer') === 'broiler' ? 'b_comp_birds_short' : 'comp_birds_short') + '</p>' : '') +
+      (c.amount ? '<p class="big-q">' + C.fmt(C.recAmt(c)) + ' <small class="muted">/ ' + t('u_per_' + compUnit(c)) + '</small></p><p class="hint' + (old ? ' o' : '') + '">' + t('comp_price_seen', { d: C.fmtDate(c.priceDate) }) + (old ? ' · ' + t('comp_price_old') : '') + '</p>' : '') +
+      (c.products ? '<p>📦 <b>' + t('comp_products') + ' :</b> ' + esc(c.products) + '</p>' : '') +
+      (c.sellsTo ? '<p>🛒 <b>' + t('comp_sells') + ' :</b> ' + esc(c.sellsTo) + '</p>' : '') +
+      (c.strong ? '<p>💪 <b>' + t('comp_strong') + ' :</b> ' + esc(c.strong) + '</p>' : '') +
+      (c.weak ? '<p>🎯 <b>' + t('comp_weak') + ' :</b> ' + esc(c.weak) + '</p>' : '') +
+      (c.notes ? '<p class="muted">' + esc(c.notes) + '</p>' : '') +
       (tel ? '<div class="row2"><a class="btn green" href="tel:' + esc(tel) + '">📞 ' + t('call') + '</a><a class="btn ghost" href="https://wa.me/' + esc(wa) + '">💬 ' + t('whatsapp') + '</a></div>' : '') +
-      '<a class="btn ghost big" href="#/form/contact/' + c.id + '">🏷️ ' + t('comp_update') + '</a></div>' + compCompare();
+      '<div class="row2 mt"><a class="btn green" href="#/form/contact/' + c.id + '">✏️ ' + t('comp_edit') + '</a><a class="btn ghost" href="#/form/contact/' + c.id + '">🏷️ ' + t('comp_update') + '</a></div><p class="hint">' + t('comp_edit_hint') + '</p></div>' +
+      (hist.length ? '<h3>📈 ' + t('comp_history') + '</h3><div class="card list">' + hist.map(function (p) { return row(C.fmt(C.conv(p.amount, p.cur, p.rate)) + ' / ' + t('u_per_' + (p.unit || compUnit(c))), C.fmtDate(p.date, { day: 'numeric', month: 'short', year: 'numeric' }), ''); }).join('') + '</div>' : '') + compCompare();
   }
   h += '<div class="card"><p>' + (c.type === 'customer' ? '🛒 ' + t('ct_customer') : '🚚 ' + t('ct_supplier')) + (c.place ? ' · ' + esc(c.place) : '') + '</p>' + (c.notes ? '<p class="muted">' + esc(c.notes) + '</p>' : '') +
     (bal > 0 ? '<p class="big-q ' + (c.type === 'customer' ? 'o' : 'r') + '">' + (c.type === 'customer' ? t('owes_you') : t('you_owe')) + ': ' + C.fmt(bal) + '</p>' : '') +

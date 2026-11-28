@@ -115,8 +115,10 @@ var ACT = {
   contactsTab: function (el) { ST.contactsTab = el.getAttribute('data-v'); APP.route(); },
   addCompSeeds: function () {
     var have = DB.all('contacts').map(function (c) { return c.seed; });
-    (REF.compSeeds || []).forEach(function (s) {
-      if (have.indexOf(s.seed) < 0) DB.add('contacts', { type: 'competitor', seed: s.seed, kind: s.kind, birds: s.birds || null, place: s.place, name: tr(s.name), notes: tr(s.notes), amount: null });
+    var bm = C.mode() === 'broiler';
+    ((bm ? REF.bCompSeeds : REF.compSeeds) || []).forEach(function (s) {
+      if (have.indexOf(s.seed) < 0) DB.add('contacts', { type: 'competitor', mode: bm ? 'broiler' : 'layer', seed: s.seed, kind: s.kind, birds: s.birds || null, place: s.place, name: tr(s.name), notes: tr(s.notes),
+        products: s.products ? tr(s.products) : '', strong: s.strong ? tr(s.strong) : '', weak: s.weak ? tr(s.weak) : '', priceUnit: s.priceUnit || (bm ? 'bird' : 'tray'), amount: null, priceHistory: [] });
     });
     UI.toast(t('saved')); APP.route();
   },
