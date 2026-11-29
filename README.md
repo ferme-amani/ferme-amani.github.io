@@ -25,7 +25,7 @@ Because the repository is named `ferme-amani.github.io`, the app is served at th
 ### Updating the app later
 
 1. Change the files.
-2. Raise the version in `sw.js` (`var CACHE = 'layerfarm-v18'` → `v19`). Without this, phones keep the old version.
+2. Raise the version in `sw.js` (`var CACHE = 'layerfarm-v19'` → `v20`). Without this, phones keep the old version.
 3. Commit and push to `main`:
    ```bash
    git push origin main

@@ -158,8 +158,8 @@ S.bHome = function () {
     h += '<a class="tile st-' + lvl + '" href="#/feed"><small>' + FEED_ICONS[type] + ' ' + t('feed_' + type) + '</small><b>' + C.num(Math.max(0, C.feedStock(type))) + ' kg</b><span>' + (d != null ? t('days_left', { d: d }) : '') + '</span></a>';
   });
   h += '<a class="tile wide" href="#/money"><small>💰 ' + t('month_money') + (C.farmType() === 'both' ? ' · ' + t('b_whole_farm') : '') + '</small><div class="mrow"><span>' + t('money_in') + '<b class="g">' + C.fmt(mi) + '</b></span><span>' + t('money_out') + '<b class="r">' + C.fmt(mo) + '</b></span><span>' + (mi - mo >= 0 ? t('profit') : t('loss')) + '<b class="' + (mi - mo >= 0 ? 'g' : 'r') + '">' + C.fmt(mi - mo) + '</b></span></div></a></div>';
-  var up = C.pendingVax().slice(0, 3), tasks = DB.all('tasks').filter(function (x) { return x.freq === 'daily' && C.taskInMode(x); }), td = tasks.filter(function (x) { return C.taskDone(x); }).length;
-  h += '<h2>' + t('upcoming') + '</h2><div class="card list">' + row('✅ ' + t('tasks_today'), t('tasks_done', { a: td, b: tasks.length }), '<span class="pill ' + (td === tasks.length ? 'st-green' : 'st-orange') + '">' + td + '/' + tasks.length + '</span>', '#/tasks');
+  var up = C.pendingVax().slice(0, 3), tasks = C.homeTasks(), td = tasks.filter(function (x) { return C.taskDone(x); }).length, prep = tasks.length && tasks[0].freq === 'once';
+  h += '<h2>' + t('upcoming') + '</h2><div class="card list">' + row('✅ ' + t(prep ? 'prep_title' : 'tasks_today'), t('tasks_done', { a: td, b: tasks.length }), '<span class="pill ' + (td === tasks.length ? 'st-green' : 'st-orange') + '">' + td + '/' + tasks.length + '</span>', '#/tasks');
   up.forEach(function (v) { var dd = C.diff(today, v.due); h += row('💉 ' + esc(C.vaxName(v)), esc(flockName(v.flockId)) + ' · ' + C.vaxMethod(v), '<span class="pill ' + (dd < 0 ? 'st-red' : (dd <= 2 ? 'st-orange' : '')) + '">' + C.relDate(v.due) + '</span>', '#/health'); });
   return h + '</div>';
 };

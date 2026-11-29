@@ -67,9 +67,9 @@ S.home = function () {
 
   // upcoming
   var up = C.pendingVax().slice(0, 3);
-  var tasks = DB.all('tasks').filter(function (x) { return x.freq === 'daily' && C.taskInMode(x); }), td = tasks.filter(function (x) { return C.taskDone(x); }).length;
+  var tasks = C.homeTasks(), td = tasks.filter(function (x) { return C.taskDone(x); }).length, prep = tasks.length && tasks[0].freq === 'once';
   h += '<h2>' + t('upcoming') + '</h2><div class="card list">';
-  h += row('✅ ' + t('tasks_today'), t('tasks_done', { a: td, b: tasks.length }), '<span class="pill ' + (td === tasks.length ? 'st-green' : 'st-orange') + '">' + td + '/' + tasks.length + '</span>', '#/tasks');
+  h += row('✅ ' + t(prep ? 'prep_title' : 'tasks_today'), t('tasks_done', { a: td, b: tasks.length }), '<span class="pill ' + (td === tasks.length ? 'st-green' : 'st-orange') + '">' + td + '/' + tasks.length + '</span>', '#/tasks');
   up.forEach(function (v) {
     var dd = C.diff(today, v.due);
     h += row((v.kind === 'deworm' ? '🪱 ' : '💉 ') + esc(C.vaxName(v)), esc(flockName(v.flockId)) + ' · ' + C.vaxMethod(v), '<span class="pill ' + (dd < 0 ? 'st-red' : (dd <= 2 ? 'st-orange' : '')) + '">' + C.relDate(v.due) + '</span>', '#/health');
@@ -385,11 +385,12 @@ S.projects = function () {
 /* ================= TASKS ================= */
 S.tasks = function () {
   var h = UI.header(t('tasks'), '#/more', fab('#/form/task', t('add')));
-  ['daily', 'weekly', 'monthly', 'once'].forEach(function (fq) {
+  var prep = C.prepActive();
+  (prep ? ['once', 'daily', 'weekly', 'monthly'] : ['daily', 'weekly', 'monthly', 'once']).forEach(function (fq) {
     var list = DB.all('tasks').filter(function (x) { return x.freq === fq && C.taskInMode(x); }); if (!list.length) return;
-    var d = list.filter(function (x) { return C.taskDone(x); }).length;
-    h += '<h2>' + t(fq) + ' <small>' + t('tasks_done', { a: d, b: list.length }) + '</small></h2><div class="card">' + list.map(function (x) {
-      return '<div class="flex"><label class="check big"><input type="checkbox" data-act="taskToggle" data-id="' + x.id + '"' + (C.taskDone(x) ? ' checked' : '') + '><span>' + (x.icon || '✅') + ' ' + esc(tr(x.title)) + '</span></label><a class="icon-btn sm" href="#/form/task/' + x.id + '">✏️</a></div>';
+    var d = list.filter(function (x) { return C.taskDone(x); }).length, isPrep = prep && fq === 'once';
+    h += '<h2>' + t(isPrep ? 'prep_title' : fq) + ' <small>' + t('tasks_done', { a: d, b: list.length }) + '</small></h2>' + (isPrep ? '<p class="hint">' + t('prep_hint') + '</p>' : '') + '<div class="card">' + list.map(function (x) {
+      return '<div class="flex"><label class="check big"><input type="checkbox" data-act="taskToggle" data-id="' + x.id + '"' + (C.taskDone(x) ? ' checked' : '') + '><span>' + (x.icon || '✅') + ' ' + esc(tr(x.title)) + '</span></label>' + (x.href ? '<a class="icon-btn sm" href="' + esc(x.href) + '" aria-label="' + esc(t('see')) + '">→</a>' : '') + '<a class="icon-btn sm" href="#/form/task/' + x.id + '">✏️</a></div>';
     }).join('') + '</div>';
   });
   var vx = C.pendingVax().filter(function (v) { return C.diff(C.today(), v.due) <= 7; });

@@ -59,7 +59,8 @@ function houseBuild(side, P) {
   } else {
     inside = '<rect x="236" y="134" width="36" height="12" fill="#8a6a45"/><rect x="238" y="122" width="10" height="12" fill="#6b4a2b"/><rect x="250" y="122" width="10" height="12" fill="#6b4a2b"/><rect x="262" y="122" width="10" height="12" fill="#6b4a2b"/>' +
       '<text x="254" y="106" class="at sm" text-anchor="middle">' + esc(bi(['nids', 'nests', 'viota'])) + '</text><text x="254" y="117" class="at sm b" text-anchor="middle">' + P.nests[0] + '–' + P.nests[1] + '</text>' + '<path d="M60,182 L80,140 M100,182 L80,140 M66,170 H94 M72,156 H88" stroke="#8a6a45" stroke-width="3"/>' + '<text x="80" y="122" class="at sm" text-anchor="middle">' + esc(bi(['perchoirs', 'perches', 'vitulio'])) + '</text><text x="80" y="133" class="at sm b" text-anchor="middle">' + hm(P.perch[0]) + '–' + hm(P.perch[1]) + ' m</text>' +
-      '<rect x="150" y="150" width="8" height="26" fill="#8d948f"/><path d="M142,176 h24" stroke="#6b746f" stroke-width="4"/>' + hen(120, G - 22, .6) + hen(195, G - 22, .6, true);
+      '<rect x="150" y="150" width="8" height="26" fill="#8d948f"/><path d="M142,176 h24" stroke="#6b746f" stroke-width="4"/>' + hen(120, G - 22, .6) + hen(195, G - 22, .6, true) +
+      '<path d="M190,70 v34" stroke="#555"/><circle cx="190" cy="108" r="5" fill="#fff6b0" stroke="#8a7a1a"><animate attributeName="fill" values="#fff6b0;#d9d6c8;#fff6b0" dur="4s" repeatCount="indefinite"/></circle><text x="200" y="111" class="at sm" text-anchor="start">' + esc(bi(['lampe', 'lamp', 'taa'])) + '</text>';
   }
   s += appear(7, inside);
   // 8 width
@@ -219,6 +220,9 @@ function houseSection(side) {
   hp_nipples: ['ou tétines', 'or nipples', 'au chuchu'],
   hp_brood: ['Aire de démarrage le jour 1 (40 poussins/m²)', 'Brooding area on day 1 (40 chicks/m²)', 'Eneo la kulelea siku ya 1 (vifaranga 40/m²)'],
   hp_guard: ['Garde (carton/tôle) autour', 'Chick guard (card/sheet) around it', 'Kizuizi (kadibodi/bati) kuzunguka'],
+  hp_heaters: ['Chauffages pour poussins (≈ 1 pour 300, estimation)', 'Heaters for chicks (≈ 1 per 300, estimate)', 'Vifaa vya joto vya vifaranga (≈ 1 kwa 300, makadirio)'],
+  hp_lamps: ['Lampes au milieu (≈ tous les 3 m, estimation)', 'Lamps along the middle (≈ every 3 m, estimate)', 'Taa katikati (≈ kila m 3, makadirio)'],
+  hp_lh_note: ['« 1 chauffage pour 300 poussins » est le chiffre d’un vendeur de foyer à charbon au Kenya : vérifiez avec votre vendeur. Gardez un chauffage de secours (coupures de courant).', '“1 heater per 300 chicks” is a figure from a charcoal-brooder seller in Kenya: check with your seller. Keep a backup heater (power cuts).', '“Kifaa 1 kwa vifaranga 300” ni namba ya muuzaji wa jiko la mkaa Kenya: hakikisha na muuzaji wako. Kuwa na kifaa cha akiba (umeme ukikatika).'],
   hp_always: ['Toujours : 1 pédiluve, 1 thermomètre, 1 balance, seaux, un magasin fermé pour l’aliment.', 'Always: 1 footbath, 1 thermometer, 1 scale, buckets, a closed feed store.', 'Kila mara: dawa ya miguu 1, kipimajoto 1, mizani 1, ndoo, stoo iliyofungwa ya chakula.'],
   hp_long: ['Très long poulailler : pensez à 2 bâtiments séparés (un pour chaque lot, tout plein – tout vide).', 'A very long house: think of 2 separate buildings (one per flock, all in – all out).', 'Banda refu sana: fikiria majengo 2 tofauti (moja kwa kila kundi, wote ndani – wote nje).'],
   hp_hot: ['Zone chaude : moins d’oiseaux par m².', 'Hot zone: fewer birds per m².', 'Eneo la joto: kuku wachache kwa m².'],
@@ -260,6 +264,12 @@ C.housePlan = function (birds, side) {
     P.nests = [Math.ceil(birds / 5), Math.ceil(birds / 4)]; P.perch = [up(birds * 0.15), up(birds * 0.2)];
     P.feeders = [Math.ceil(birds / 30), Math.ceil(birds / 25)]; P.drinkers = [Math.ceil(birds / 30), Math.ceil(birds / 25)];
   }
+  /* heat for chicks: ≈ 1 charcoal brooder per 300 chicks (a Kenyan seller's figure: an estimate, check with your seller);
+     lamps: along the middle, about every 3 m (estimate), 2 lines when the house is wider than 6 m */
+  if (!B) { P.brood = up(birds / 40); P.mini = Math.max(1, Math.ceil(birds * 12 / 1000)); }
+  P.heaters = Math.max(1, Math.ceil(birds / 300));
+  P.guard = up(P.heaters * 2 * Math.sqrt(Math.PI * P.brood / P.heaters));   // one guard ring around each heater
+  P.lampRows = Wd > 6 ? 2 : 1; P.lampPer = Math.max(1, Math.round(L / 3)); P.lamps = P.lampRows * P.lampPer;
   P.long = L > 25;
   return P;
 };
@@ -293,6 +303,7 @@ function houseOut(birds, side, pr) {
   h += '<div class="card"><h3>' + (B ? '🍗 ' : '🥚 ') + t('hp_inside') + '</h3>' + (B ?
     r(t('hp_brood'), hm(P.brood) + ' m²') + r(t('hp_guard'), '≈ ' + hm(P.guard) + ' m') + r(t('hp_tube'), P.tube) + r(t('hp_pans'), P.pans[0] + '–' + P.pans[1]) + r(t('hp_bell'), P.bell) + r(t('hp_mini'), P.mini) + r(t('hp_nipples'), P.nipples) :
     r(t('hp_nests'), P.nests[0] + '–' + P.nests[1]) + r(t('hp_perch'), hm(P.perch[0]) + '–' + hm(P.perch[1]) + ' m') + r(t('hp_feeders'), P.feeders[0] + '–' + P.feeders[1]) + r(t('hp_drinkers'), P.drinkers[0] + '–' + P.drinkers[1])) +
+    r('🔥 ' + t('hp_heaters'), P.heaters) + r('💡 ' + t('hp_lamps'), P.lamps) + '<p class="hint">ℹ️ ' + t('hp_lh_note') + '</p>' +
     '<p class="hint">🧰 ' + t('hp_always') + '</p></div>' +
     '<figure class="anim">' + ANIM.houseinside({ side: side, birds: birds }) + '</figure><p class="hint">ℹ️ ' + t('hp_note') + '</p>';
   h += pr ? '<button class="btn green big" data-act="houseSteps" data-id="' + pr.id + '" data-side="' + side + '">＋ ' + t('hp_add_steps') + '</button>'
@@ -338,6 +349,15 @@ window.addEventListener('hashchange', function () { if (!/^#\/house/.test(locati
   hi_counts_l: ['{f} mangeoires · {d} abreuvoirs · {n} nids · {p} m de perchoirs', '{f} feeders · {d} drinkers · {n} nests · {p} m of perches', 'vyombo vya chakula {f} · vya maji {d} · viota {n} · vitulio m {p}'],
   hi_counts_b1: ['Aire de démarrage ≈ {a} m² · garde ≈ {g} m · {m} mini-abreuvoirs', 'Brooding area ≈ {a} m² · guard ≈ {g} m · {m} mini drinkers', 'Eneo la kulelea ≈ m² {a} · kizuizi ≈ m {g} · vyombo vidogo vya maji {m}'],
   hi_counts_b2: ['{f} mangeoires tube · {n} tétines (ou abreuvoirs équivalents)', '{f} tube feeders · {n} nipples (or the same in drinkers)', 'vyombo vya bomba {f} · chuchu {n} (au vyombo vya maji sawa)'],
+  hi_chicks: ['🐣 Poussins', '🐣 Chicks', '🐣 Vifaranga'],
+  hi_dawn: ['🌅 Avant l’aube (lampes)', '🌅 Before dawn (lamps)', '🌅 Kabla ya alfajiri (taa)'],
+  hi_lamp: ['lampe', 'lamp', 'taa'],
+  hi_heater: ['chauffage', 'heater', 'kifaa cha joto'],
+  hi_guard2: ['garde', 'chick guard', 'kizuizi'],
+  hi_counts_lh: ['Lampes : {l} · chauffages pour poussins : {h}', 'Lamps: {l} · heaters for chicks: {h}', 'Taa: {l} · vifaa vya joto vya vifaranga: {h}'],
+  hi_n_dawn: ['Les lampes s’allument avant le lever du soleil (minuteur) : 16 h de lumière au maximum. Pas de lampe au-dessus des nids : ils restent sombres.', 'Lamps come on before sunrise (timer): at most 16 h of light. No lamp above the nests: they stay dark.', 'Taa zinawaka kabla jua halijachomoza (kipima muda): saa 16 za mwanga zaidi. Hakuna taa juu ya viota: vinabaki gizani.'],
+  hi_n_night: ['La nuit : lampes éteintes, les poules dorment sur les perchoirs.', 'At night: lamps off, hens sleep on the perches.', 'Usiku: taa zimezimwa, kuku wanalala kwenye vitulio.'],
+  hi_n_brood: ['Un chauffage au milieu de chaque garde. Charbon : laissez toujours une ouverture en haut (monoxyde de carbone) et gardez le feu loin de la litière.', 'One heater in the middle of each chick guard. Charcoal: always leave an opening at the top (carbon monoxide) and keep fire away from the litter.', 'Kifaa kimoja cha joto katikati ya kila kizuizi. Mkaa: acha nafasi juu kila mara (monoksidi ya kaboni) na weka moto mbali na matandiko.'],
   hi_drawn: ['Dessin simplifié : quand il y en a beaucoup, tous ne sont pas dessinés.', 'Simplified drawing: when there are many, not all are drawn.', 'Mchoro rahisi: vikiwa vingi, si vyote vimechorwa.']
 });
 
@@ -345,7 +365,7 @@ ANIM.houseinside = function (b) {
   var side0 = (b && b.side) || (C.mode() === 'broiler' ? 'broiler' : 'layer');
   var v = (b && b.v) || side0 + '|' + (side0 === 'broiler' ? 'day1' : 'day') + '|' + ((b && b.birds) || C.houseBirds(side0));
   var p = v.split('|'), side = p[0], view = p[1], birds = +p[2] || C.houseBirds(side), P = C.housePlan(birds, side), B = side === 'broiler';
-  var views = B ? [['day1', 'hi_day1'], ['grown', 'hi_grown']] : [['day', 'hi_day'], ['night', 'hi_night']];
+  var views = B ? [['day1', 'hi_day1'], ['grown', 'hi_grown']] : [['chicks', 'hi_chicks'], ['day', 'hi_day'], ['dawn', 'hi_dawn'], ['night', 'hi_night']];
   var tabs = '<div class="chips anim-tabs">' + views.map(function (x) { return '<button class="chip' + (view === x[0] ? ' on' : '') + '" data-act="animVariant" data-k="houseinside" data-v="' + side + '|' + x[0] + '|' + birds + '">' + esc(t(x[1])) + '</button>'; }).join('') + '</div>';
   return '<div class="anim-in">' + tabs + '<p class="hint center">🏠 ' + esc(t('hp_for', { n: C.num(birds), k: t(B ? 'hp_chickens' : 'hp_hens'), w: hm(P.W), l: hm(P.L) })) + '</p>' + insideSvg(P, view) + '</div>';
 };
@@ -376,8 +396,46 @@ function insideSvg(P, view) {
     }
     return out;
   }
-  var key = [];
-  if (!B) {
+  /* brooding: one chick guard per heater, at the far end from the door, to scale (drawn up to 8) */
+  function brood(col) {
+    var nd = Math.min(P.heaters, 8), a = P.brood / nd, r = Math.max(9, Math.sqrt(a / Math.PI) * k), out = '';
+    r = Math.min(r, hh / 2 - 4);
+    var rowsFit = Math.max(1, Math.floor((hh - 4) / (2 * r + 6))), rows = Math.min(nd, rowsFit), cols = Math.ceil(nd / rows), centres = [];
+    for (var i = 0; i < nd; i++) { var c = Math.floor(i / rows), rr = i % rows, inRow = Math.min(rows, nd - c * rows);
+      centres.push([hx + hw - 6 - r - c * (2 * r + 6), hy + (rr + .5) * hh / inRow]); }
+    centres.forEach(function (o, i) {
+      out += '<circle cx="' + o[0].toFixed(1) + '" cy="' + o[1].toFixed(1) + '" r="' + r.toFixed(1) + '" fill="#fff3c4" stroke="#8a6a45" stroke-width="2.5"/>' +
+        '<rect x="' + (o[0] - r * .55).toFixed(1) + '" y="' + (o[1] + r * .3).toFixed(1) + '" width="' + (r * .45).toFixed(1) + '" height="' + (r * .3).toFixed(1) + '" fill="#fff" stroke="#ccc"/>';
+      for (var m = 0; m < 3; m++) { var an = (m / 3) * Math.PI * 2 + .5; out += drinker(o[0] + Math.cos(an) * r * .65, o[1] + Math.sin(an) * r * .65, .3 + (i * 3 + m) * .06); }
+      for (var c2 = 0; c2 < Math.max(4, Math.round(18 / nd)); c2++) { var a2 = rnd() * Math.PI * 2, d2 = r * (.3 + rnd() * .45); out += bird(o[0] + Math.cos(a2) * d2, o[1] + Math.sin(a2) * d2, 2.1, col, true); }
+      out += '<circle cx="' + o[0].toFixed(1) + '" cy="' + o[1].toFixed(1) + '" r="9" fill="#d23c1e" opacity=".18"><animate attributeName="r" values="7;11;7" dur="1.6s" repeatCount="indefinite"/></circle><circle cx="' + o[0].toFixed(1) + '" cy="' + o[1].toFixed(1) + '" r="4.5" fill="#d23c1e" stroke="#7a1d0c"/>';
+    });
+    /* the label goes left of the guards, drawn last (over the lamps) with a light halo; no room → only the legend names it */
+    var west = Math.min.apply(null, centres.map(function (o) { return o[0]; })) - r;
+    guardLabel = west - hx > 80 ? '<text x="' + (west - 6).toFixed(1) + '" y="' + (hy + hh / 2 + 4) + '" class="at sm" text-anchor="end" style="paint-order:stroke;stroke:#f3e5bf;stroke-width:4px">' + esc(t('hi_guard2')) + ' →</text>' : '';
+    return out;
+  }
+  /* lamps along the middle; lit (with a glow) when they are used */
+  function lamps(lit) {
+    var out = '';
+    for (var rw = 0; rw < P.lampRows; rw++) for (var i = 0; i < Math.min(P.lampPer, 14); i++) {
+      var x = hx + (i + .5) * hw / Math.min(P.lampPer, 14), y = hy + (rw + 1) * hh / (P.lampRows + 1);
+      if (!B && x > hx + hw * 0.9) x = hx + hw * 0.86;   // never above the nests
+      out += (lit ? '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="13" fill="#ffe680" opacity=".35"><animate attributeName="opacity" values=".2;.45;.2" dur="2.4s" repeatCount="indefinite"/></circle>' : '') +
+        '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="3.4" fill="' + (lit ? '#fff6b0' : '#d9d6c8') + '" stroke="#8a7a1a" stroke-width="1"/>';
+    }
+    return out;
+  }
+  var guardLabel = '', guardKey = ['#8a6a45', 'hi_guard2', 'ring'];
+  var key = [], note = '', lampKey = ['#fff6b0', 'hi_lamp', 'c'], heatKey = ['#d23c1e', 'hi_heater', 'c'];
+  if (!B && view === 'chicks') {
+    // layer chicks: brooding at the far end, the rest of the house waits
+    s += brood('#e9c46a') + lamps(true);
+    s += guardLabel;
+    key = [guardKey, heatKey, ['#2e7bc4', 'hi_drinker'], ['#ffffff', 'hi_paper'], lampKey];
+    counts = esc(t('hi_counts_b1', { a: hm(P.brood), g: hm(P.guard), m: P.mini }));
+    note = t('hi_n_brood');
+  } else if (!B) {
     var px1 = hx + hw * 0.2, nx0 = hx + hw - Math.max(10, hw * 0.08);
     // perches at the west end (a ladder of bars), nests along the dark east wall
     for (var j = 0; j < 5; j++) s += '<line x1="' + (hx + 6 + j * (px1 - hx - 12) / 4).toFixed(1) + '" y1="' + (hy + 6) + '" x2="' + (hx + 6 + j * (px1 - hx - 12) / 4).toFixed(1) + '" y2="' + (hy + hh - 6) + '" stroke="#8a6a45" stroke-width="3"/>';
@@ -390,19 +448,18 @@ function insideSvg(P, view) {
       else s += bird(px1 + 10 + rnd() * (nx0 - px1 - 20), hy + 6 + rnd() * (hh - 12), 3.2, '#b45f28', true);
     }
     if (view === 'night') s += '<rect x="' + hx + '" y="' + hy + '" width="' + hw + '" height="' + hh + '" fill="#1d2a44" opacity=".25"/>';
-    key = [['#e07b00', 'hi_feeder', 'c'], ['#2e7bc4', 'hi_drinker'], ['#6b4a2b', 'hi_nests'], ['#8a6a45', 'hi_perches']];
+    if (view === 'dawn') s += '<rect x="' + hx + '" y="' + hy + '" width="' + hw + '" height="' + hh + '" fill="#2a3a66" opacity=".18"/>';
+    s += lamps(view === 'dawn');
+    key = [['#e07b00', 'hi_feeder', 'c'], ['#2e7bc4', 'hi_drinker'], ['#6b4a2b', 'hi_nests'], ['#8a6a45', 'hi_perches'], lampKey];
+    note = view === 'dawn' ? t('hi_n_dawn') : (view === 'night' ? t('hi_n_night') : '');
     counts = esc(t('hi_counts_l', { f: P.feeders[0] + '–' + P.feeders[1], d: P.drinkers[0] + '–' + P.drinkers[1], n: P.nests[0] + '–' + P.nests[1], p: hm(P.perch[0]) + '–' + hm(P.perch[1]) }));
   } else if (view === 'day1') {
-    // day 1: only a small warm area is used; the rest waits (litter ready)
-    var side_ = Math.sqrt(P.brood) * k, r = Math.max(14, Math.min(side_ / 1.6, hh / 2 - 6)), cx = hx + hw - Math.min(hw / 4, r + 10), cy = hy + hh / 2;   // far end, away from the door
-    s += '<circle cx="' + cx + '" cy="' + cy + '" r="' + r + '" fill="#fff3c4" stroke="#8a6a45" stroke-width="3"/>' +
-      '<circle cx="' + cx + '" cy="' + cy + '" r="5" fill="#e07b00"><animate attributeName="r" values="4;7;4" dur="1.6s" repeatCount="indefinite"/></circle>' +
-      '<rect x="' + (cx - r * .55) + '" y="' + (cy + r * .25) + '" width="' + (r * .5) + '" height="' + (r * .35) + '" fill="#fff" stroke="#ccc"/>';
-    for (var m = 0; m < Math.min(P.mini, 6); m++) { var a = m / Math.min(P.mini, 6) * Math.PI * 2; s += drinker(cx + Math.cos(a) * r * .62, cy + Math.sin(a) * r * .62, .3 + m * .1); }
-    for (var c2 = 0; c2 < 18; c2++) { var a2 = rnd() * Math.PI * 2, rr = r * (.3 + rnd() * .5); s += bird(cx + Math.cos(a2) * rr, cy + Math.sin(a2) * rr, 2.2, '#ffd84a', true); }
-    s += '<text x="' + (cx - r - 8) + '" y="' + (cy + 4) + '" class="at sm" text-anchor="end">' + esc(t('hi_guard')) + ' →</text>';
-    key = [['#2e7bc4', 'hi_drinker'], ['#ffffff', 'hi_paper'], ['#e07b00', 'hi_guard', 'c']];
+    // day 1: only the warm chick guards are used; the rest waits (litter ready)
+    s += brood('#ffd84a') + lamps(true);
+    s += guardLabel;
+    key = [guardKey, heatKey, ['#2e7bc4', 'hi_drinker'], ['#ffffff', 'hi_paper'], lampKey];
     counts = esc(t('hi_counts_b1', { a: hm(P.brood), g: hm(P.guard), m: P.mini }));
+    note = t('hi_n_brood');
   } else {
     // from week 4: whole house, tube feeders in rows, nipple lines between them
     var rows = P.W <= 4 ? 1 : 2, nf = Math.min(P.tube, MAX), per = Math.ceil(nf / rows);
@@ -412,14 +469,17 @@ function insideSvg(P, view) {
       if (rw === 0 || rows === 1) s += '<line x1="' + (hx + 8) + '" y1="' + ly + '" x2="' + (hx + hw - 8) + '" y2="' + ly + '" stroke="#2e7bc4" stroke-width="2" stroke-dasharray="1 5" stroke-linecap="round"/>';
     }
     for (var c4 = 0; c4 < 22; c4++) s += bird(hx + 8 + rnd() * (hw - 16), hy + 6 + rnd() * (hh - 12), 3.4, '#f7f2e8', true).replace('<circle', '<circle stroke="#b9935e" stroke-width=".8"');
-    key = [['#e07b00', 'hi_tube', 'c'], ['#2e7bc4', 'hi_nipple']];
+    s += lamps(false);
+    key = [['#e07b00', 'hi_tube', 'c'], ['#2e7bc4', 'hi_nipple'], lampKey];
     counts = esc(t('hi_counts_b2', { f: P.tube, n: P.nipples }));
   }
   s += '</svg>';
   key = key.concat([['#2e7bc4', 'hi_door', 'door'], ['#e1e3dd', 'hi_store'], ['#b9935e', 'hi_curtain', 'dash']]);
   var legend = '<div class="hi-key">' + key.map(function (x) {
+    if (x[2] === 'ring') return '<span><i style="border:2.5px solid ' + x[0] + ';border-radius:50%;background:#fff3c4"></i>' + esc(t(x[1])) + '</span>';
     var sw = x[2] === 'c' ? '<i style="background:' + x[0] + ';border-radius:50%"></i>' : (x[2] === 'dash' ? '<i style="border-top:3px dashed ' + x[0] + ';height:0;margin-top:6px"></i>' : '<i style="background:' + x[0] + ';border:1px solid #bbb"></i>');
     return '<span>' + sw + esc(t(x[1])) + '</span>';
   }).join('') + '</div>';
-  return s + '<p class="hint center"><b>' + counts + '</b></p>' + legend + ((B ? P.tube : P.feeders[0] + P.drinkers[0]) > MAX / 2 || (!B && P.nests[0] > 24) ? '<p class="hint center">' + t('hi_drawn') + '</p>' : '');
+  counts += '<br>' + esc(t('hi_counts_lh', { l: P.lamps, h: P.heaters }));
+  return s + '<p class="hint center"><b>' + counts + '</b></p>' + legend + (note ? '<p class="hint center">' + esc(note) + '</p>' : '') + ((B ? P.tube : P.feeders[0] + P.drinkers[0]) > MAX / 2 || (!B && P.nests[0] > 24) ? '<p class="hint center">' + t('hi_drawn') + '</p>' : '');
 }
